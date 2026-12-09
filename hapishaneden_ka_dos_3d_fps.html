@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HAPİSHANEDEN KAÇIŞ - MS-DOS 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        /* Retro MS-DOS VGA ve CRT Estetiği */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #09090b;
+            color: #d4d4d8;
+            font-family: 'VT323', monospace;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .dos-title {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        /* CRT Monitör Çerçevesi */
+        #monitor-bezel {
+            background: linear-gradient(145deg, #27272a, #18181b);
+            border: 4px solid #3f3f46;
+            border-radius: 16px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.9), inset 0 0 20px rgba(0,0,0,0.8);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 960px;
+            max-height: 98vh;
+        }
+
+        #screen-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            max-height: 75vh;
+            background-color: #000;
+            border: 3px solid #000;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9);
+        }
+
+        /* Keskin Piksel Ölçekleme (320x200 DOS Çözünürlüğü) */
+        canvas#gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Hafif CRT Tarama Çizgileri */
+        .crt-scanlines {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.28) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Retro DOS Düğmeleri */
+        .dos-btn {
+            background-color: #52525b;
+            color: #ffffff;
+            border-top: 3px solid #a1a1aa;
+            border-left: 3px solid #a1a1aa;
+            border-right: 3px solid #27272a;
+            border-bottom: 3px solid #27272a;
+            font-family: 'Press Start 2P', monospace;
+            cursor: pointer;
+            transition: transform 0.05s;
+        }
+
+        .dos-btn:active, .dos-btn.pressed {
+            border-top: 3px solid #27272a;
+            border-left: 3px solid #27272a;
+            border-right: 3px solid #a1a1aa;
+            border-bottom: 3px solid #a1a1aa;
+            transform: translateY(2px);
+            background-color: #3f3f46;
+        }
+
+        .dos-btn-red {
+            background-color: #991b1b;
+            border-top-color: #ef4444;
+            border-left-color: #ef4444;
+            border-right-color: #450a0a;
+            border-bottom-color: #450a0a;
+        }
+        .dos-btn-red:active {
+            background-color: #7f1d1d;
+        }
+
+        .dos-btn-amber {
+            background-color: #b45309;
+            border-top-color: #f59e0b;
+            border-left-color: #f59e0b;
+            border-right-color: #451a03;
+            border-bottom-color: #451a03;
+        }
+        .dos-btn-amber:active {
+            background-color: #92400e;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        .cursor-blink {
+            animation: blink 1s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="monitor-bezel">
+        <!-- Üst Monitör Başlığı ve Ses Kontrolü -->
+        <div class="w-full flex justify-between items-center mb-2 px-1 text-zinc-400 text-sm sm:text-base">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></span>
+                <span class="tracking-wider font-bold text-zinc-300">C:\OYUNLAR\KACIS3D.EXE</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="hidden sm:inline text-zinc-500">VGA 320x200 256-RENK</span>
+                <button id="muteBtn" class="dos-btn text-[10px] px-2 py-1">SES: AÇIK</button>
+            </div>
+        </div>
+
+        <!-- Ana Ekran Alanı -->
+        <div id="screen-container">
+            <canvas id="gameCanvas" width="320" height="200"></canvas>
+            <div class="crt-scanlines"></div>
+
+            <!-- BAŞLANGIÇ EKRANI (MS-DOS PROMPT & TITLE) -->
+            <div id="startScreen" class="absolute inset-0 bg-black/95 z-20 flex flex-col justify-between p-4 sm:p-6 text-zinc-200 overflow-y-auto">
+                <div class="text-xs sm:text-base text-emerald-400 font-mono leading-tight">
+                    <p>MS-DOS Sürüm 6.22 (C) Copyright 1981-1994</p>
+                    <p>HIMEM.SYS yüklendi. Sound Blaster 16 aktif (IRQ 5, DMA 1).</p>
+                    <p class="mt-1 text-zinc-400">C:\HAPIS&gt; KACIS3D.EXE /VGA<span class="cursor-blink">_</span></p>
+                </div>
+
+                <div class="my-auto text-center py-2">
+                    <div class="inline-block bg-red-900/40 border-2 border-red-600 px-3 py-1 mb-2 text-red-400 text-xs sm:text-sm tracking-widest">
+                        HÜCRE BLOĞU 04 - YÜKSEK GÜVENLİK
+                    </div>
+                    <h1 class="dos-title text-xl sm:text-3xl md:text-4xl text-amber-400 drop-shadow-[0_4px_0_#78350f] tracking-wider leading-snug">
+                        HAPİSHANEDEN<br>KAÇIŞ 3D
+                    </h1>
+                    <p class="text-zinc-300 text-base sm:text-xl mt-2 max-w-lg mx-auto">
+                        Hücre kapısı açık kaldı! Gardiyanları yumruk ve tekmelerinle etkisiz hale getir ve yeşil <span class="text-emerald-400 font-bold">[ÇIKIŞ]</span> kapısına ulaş!
+                    </p>
+                </div>
+
+                <!-- Kontroller Kutusu -->
+                <div class="bg-zinc-900/90 border-2 border-zinc-600 p-3 rounded max-w-xl mx-auto w-full text-sm sm:text-lg">
+                    <div class="text-amber-300 font-bold border-b border-zinc-700 pb-1 mb-2 text-center tracking-wider">
+                        KONTROLLER VE DÖVÜŞ TEKNİKLERİ
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-zinc-200">
+                        <div><span class="text-amber-400 font-bold">[↑ / ↓]</span> İleri / Geri Yürü</div>
+                        <div><span class="text-red-400 font-bold">[A] TUŞU</span> Hızlı Yumruk</div>
+                        <div><span class="text-amber-400 font-bold">[← / →]</span> Sola / Sağa Dön</div>
+                        <div><span class="text-orange-400 font-bold">[S] TUŞU</span> Ağır Tekme (Geri İter)</div>
+                    </div>
+                </div>
+
+                <div class="text-center mt-3">
+                    <button id="startBtn" class="dos-btn dos-btn-red text-xs sm:text-base px-6 py-3 tracking-wider">
+                        OYUNA BAŞLA [ENTER]
+                    </button>
+                </div>
+            </div>
+
+            <!-- OYUN BİTTİ / ZAFER EKRANI -->
+            <div id="endScreen" class="hidden absolute inset-0 bg-black/90 z-20 flex flex-col items-center justify-center p-6 text-center">
+                <div id="endBadge" class="px-3 py-1 border-2 text-sm mb-3 tracking-widest">DURUM RAPORU</div>
+                <h2 id="endTitle" class="dos-title text-2xl sm:text-4xl mb-3 leading-snug">YAKALANDIN!</h2>
+                <p id="endSubtitle" class="text-zinc-300 text-lg sm:text-2xl max-w-md mb-4">
+                    Gardiyanların coplarına dayanamadın ve hücreye geri atıldın.
+                </p>
+                <div id="endStats" class="bg-zinc-900 border-2 border-zinc-700 px-5 py-3 mb-5 text-base sm:text-xl text-amber-300">
+                    Etkisiz Hale Getirilen Gardiyan: 0 / 0
+                </div>
+                <button id="restartBtn" class="dos-btn dos-btn-amber text-xs sm:text-base px-6 py-3">
+                    YENİDEN BAŞLAT [ENTER]
+                </button>
+            </div>
+        </div>
+
+        <!-- Alt Dokunmatik / Fare Kontrol Paneli (Test ve Mobil Kullanım İçin) -->
+        <div class="w-full mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+            <!-- Yön Tuşları -->
+            <div class="flex items-center gap-1.5">
+                <button id="btnLeft" class="dos-btn px-3 py-2 text-xs sm:text-sm" title="Sola Dön">◄</button>
+                <button id="btnUp" class="dos-btn px-3.5 py-2 text-xs sm:text-sm" title="İleri">▲</button>
+                <button id="btnDown" class="dos-btn px-3.5 py-2 text-xs sm:text-sm" title="Geri">▼</button>
+                <button id="btnRight" class="dos-btn px-3 py-2 text-xs sm:text-sm" title="Sağa Dön">►</button>
+            </div>
+
+            <div class="hidden md:block text-zinc-400 text-base">
+                İPUCU: Gardiyan yaklaşırken <span class="text-orange-400">[S] Tekme</span> ile uzaklaştır, <span class="text-red-400">[A] Yumruk</span> ile bitir!
+            </div>
+
+            <!-- Saldırı Tuşları -->
+            <div class="flex items-center gap-2">
+                <button id="btnPunch" class="dos-btn dos-btn-red px-3 py-2 text-[11px] sm:text-xs">
+                    [A] YUMRUK
+                </button>
+                <button id="btnKick" class="dos-btn dos-btn-amber px-3 py-2 text-[11px] sm:text-xs">
+                    [S] TEKME
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HAPİSHANEDEN KAÇIŞ 3D - RETRO MS-DOS RAYCASTING MOTORU
+         * Tek dosya, sıfır harici görsel/ses bağımlılığı, 320x200 piksel VGA tamponu.
+         */
+
+        // ==========================================
+        // 1. RETRO SOUND BLASTER / PC SPEAKER SES MOTORU
+        // ==========================================
+        class RetroAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.lastStepTime = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Temel retro kare/testere dalga osilatörü
+            playTone(freqStart, freqEnd, duration, type = 'square', volume = 0.15, delay = 0) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime + delay;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freqStart, now);
+                    if (freqEnd !== freqStart) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+                    }
+
+                    gain.gain.setValueAtTime(volume, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+
+            // Beyaz gürültü (darbe ve adım efektleri için)
+            playNoise(duration, volume = 0.2, filterFreq = 800) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const bufferSize = this.ctx.sampleRate * duration;
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = filterFreq;
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    noise.start();
+                } catch (e) {}
+            }
+
+            playStep() {
+                if (this.muted || !this.ctx) return;
+                const now = performance.now();
+                if (now - this.lastStepTime > 320) {
+                    this.lastStepTime = now;
+                    this.playNoise(0.05, 0.08, 300);
+                }
+            }
+
+            playPunchSwing() {
+                this.playNoise(0.08, 0.14, 1400);
+                this.playTone(220, 90, 0.09, 'triangle', 0.12);
+            }
+
+            playPunchHit() {
+                this.playNoise(0.12, 0.28, 600);
+                this.playTone(150, 45, 0.14, 'square', 0.22);
+            }
+
+            playKickSwing() {
+                this.playNoise(0.14, 0.18, 900);
+                this.playTone(160, 60, 0.16, 'sawtooth', 0.16);
+            }
+
+            playKickHit() {
+                this.playNoise(0.18, 0.35, 420);
+                this.playTone(110, 32, 0.22, 'sawtooth', 0.28);
+            }
+
+            playGuardAlert() {
+                this.playTone(440, 580, 0.09, 'square', 0.12, 0);
+                this.playTone(580, 720, 0.12, 'square', 0.12, 0.09);
+            }
+
+            playGuardDown() {
+                this.playTone(240, 65, 0.35, 'sawtooth', 0.18);
+                this.playNoise(0.25, 0.2, 500);
+            }
+
+            playPlayerHurt() {
+                this.playTone(190, 55, 0.28, 'sawtooth', 0.28);
+                this.playNoise(0.2, 0.3, 700);
+            }
+
+            playVictory() {
+                const notes = [330, 392, 494, 659];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, n, 0.18, 'square', 0.16, idx * 0.14);
+                });
+            }
+
+            playGameOver() {
+                const notes = [293, 277, 261, 196];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, n * 0.95, 0.24, 'sawtooth', 0.16, idx * 0.2);
+                });
+            }
+        }
+
+        const audio = new RetroAudio();
+
+        // ==========================================
+        // 2. PROSEDÜREL PİKSEL DOKU ÜRETİCİ (64x64)
+        // ==========================================
+        const TEX_SIZE = 64;
+        const textures = {};
+
+        function createTextureCanvas() {
+            const c = document.createElement('canvas');
+            c.width = TEX_SIZE;
+            c.height = TEX_SIZE;
+            return c;
+        }
+
+        function generateTextures() {
+            // DOKU 1: Kirli Hapishane Taş Tuğlası
+            const t1 = createTextureCanvas();
+            const ctx1 = t1.getContext('2d');
+            ctx1.fillStyle = '#3b3e45';
+            ctx1.fillRect(0, 0, 64, 64);
+            const brickRows = 8;
+            const brickCols = 4;
+            const bh = 64 / brickRows;
+            const bw = 64 / brickCols;
+            for (let r = 0; r < brickRows; r++) {
+                const offset = (r % 2) * (bw / 2);
+                for (let c = -1; c <= brickCols; c++) {
+                    const bx = c * bw + offset;
+                    const by = r * bh;
+                    const shade = 52 + ((r * 7 + c * 13) % 24);
+                    ctx1.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 6})`;
+                    ctx1.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+                    // Taş dokusu pütürleri
+                    ctx1.fillStyle = 'rgba(0,0,0,0.22)';
+                    ctx1.fillRect(bx + 3, by + 3, 2, 2);
+                    ctx1.fillRect(bx + bw - 5, by + bh - 4, 2, 2);
+                }
+            }
+            // Yosun / nem lekesi
+            ctx1.fillStyle = 'rgba(34, 68, 38, 0.35)';
+            ctx1.fillRect(10, 44, 14, 20);
+            textures[1] = t1;
+
+            // DOKU 2: Hücre Demir Parmaklıkları (Karanlık Hücre İçi + Paslı Demirler)
+            const t2 = createTextureCanvas();
+            const ctx2 = t2.getContext('2d');
+            // Karanlık hücre arka planı ve arkada silik duvar
+            ctx2.fillStyle = '#121316';
+            ctx2.fillRect(0, 0, 64, 64);
+            ctx2.fillStyle = '#1f2229';
+            ctx2.fillRect(8, 12, 48, 40);
+            // Yatay destek demirleri
+            ctx2.fillStyle = '#333740';
+            ctx2.fillRect(0, 14, 64, 4);
+            ctx2.fillRect(0, 46, 64, 4);
+            // Dikey kalın parmaklıklar
+            for (let x = 4; x < 64; x += 12) {
+                ctx2.fillStyle = '#1e2024';
+                ctx2.fillRect(x, 0, 5, 64);
+                ctx2.fillStyle = '#68707e';
+                ctx2.fillRect(x + 1, 0, 2, 64);
+                // Pas lekeleri
+                ctx2.fillStyle = '#7c3f21';
+                ctx2.fillRect(x + 1, (x * 3) % 50, 2, 6);
+            }
+            textures[2] = t2;
+
+            // DOKU 3: Paslı Metal Koridor Duvarı + Uyarı Şeridi
+            const t3 = createTextureCanvas();
+            const ctx3 = t3.getContext('2d');
+            ctx3.fillStyle = '#474c54';
+            ctx3.fillRect(0, 0, 64, 64);
+            // Metal plaka çerçevesi
+            ctx3.strokeStyle = '#272a30';
+            ctx3.lineWidth = 2;
+            ctx3.strokeRect(2, 2, 60, 60);
+            // Perçinler
+            ctx3.fillStyle = '#7c838f';
+            [6, 56].forEach(px => {
+                [6, 32, 56].forEach(py => {
+                    ctx3.fillRect(px, py, 2, 2);
+                });
+            });
+            // Sarı-siyah tehlike şeridi (alt kısımda)
+            for (let x = 0; x < 64; x += 8) {
+                ctx3.fillStyle = (x / 8) % 2 === 0 ? '#d97706' : '#18181b';
+                ctx3.fillRect(x, 48, 8, 8);
+            }
+            // Pas izleri
+            ctx3.fillStyle = 'rgba(124, 45, 18, 0.45)';
+            ctx3.fillRect(14, 10, 8, 18);
+            ctx3.fillRect(42, 20, 10, 22);
+            textures[3] = t3;
+
+            // DOKU 4: ÇIKIŞ KAPISI (Ağır Çelik Kapı + Parlak Yeşil ÇIKIŞ Tabelası)
+            const t4 = createTextureCanvas();
+            const ctx4 = t4.getContext('2d');
+            ctx4.fillStyle = '#2b303a';
+            ctx4.fillRect(0, 0, 64, 64);
+            // Kapı kanadı çerçevesi
+            ctx4.fillStyle = '#3f4654';
+            ctx4.fillRect(6, 4, 52, 60);
+            ctx4.strokeStyle = '#181b20';
+            ctx4.lineWidth = 2;
+            ctx4.strokeRect(6, 4, 52, 60);
+            // Kapı kolu / kilit mekanizması
+            ctx4.fillStyle = '#9ca3af';
+            ctx4.fillRect(46, 34, 6, 8);
+            // Parlak Yeşil ÇIKIŞ Tabelası
+            ctx4.fillStyle = '#064e3b';
+            ctx4.fillRect(10, 10, 44, 16);
+            ctx4.strokeStyle = '#10b981';
+            ctx4.strokeRect(10, 10, 44, 16);
+            ctx4.fillStyle = '#34d399';
+            ctx4.font = 'bold 11px monospace';
+            ctx4.textAlign = 'center';
+            ctx4.fillText('ÇIKIŞ', 32, 22);
+            // Alt yeşil ok
+            ctx4.fillStyle = '#10b981';
+            ctx4.fillRect(30, 32, 4, 14);
+            ctx4.fillRect(26, 40, 12, 3);
+            textures[4] = t4;
+        }
+
+        // ==========================================
+        // 3. HAPİSHANE HARİTASI VE VARLIKLAR
+        // ==========================================
+        // 1: Taş Duvar, 2: Hücre Parmaklığı, 3: Metal Duvar, 4: ÇIKIŞ Kapısı
+        const WORLD_MAP = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,2,0,0,0,1,0,0,0,0,0,0,1],
+            [1,0,0,0,2,0,0,0,1,0,1,1,3,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+            [1,2,2,0,2,2,1,3,1,0,1,0,1,1,0,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,1],
+            [1,0,1,1,0,0,3,0,1,1,3,1,0,1,0,1],
+            [1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,1],
+            [1,0,2,0,0,0,0,0,0,0,0,1,3,3,1,1],
+            [1,0,1,0,1,3,1,0,1,0,0,1,0,0,0,1],
+            [1,0,0,0,1,0,0,0,1,0,1,1,0,1,0,1],
+            [1,3,1,0,1,0,1,0,0,0,0,0,0,1,0,1],
+            [1,0,0,0,0,0,1,0,1,3,1,1,0,3,0,1],
+            [1,0,2,2,1,0,0,0,0,0,0,0,0,0,0,4],
+            [1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        const MAP_W = WORLD_MAP[0].length;
+        const MAP_H = WORLD_MAP.length;
+
+        // Oyuncu Durumu
+        const player = {
+            x: 2.0,
+            y: 2.0,
+            dirX: 1.0,
+            dirY: 0.0,
+            planeX: 0.0,
+            planeY: 0.66,
+            hp: 3,
+            maxHp: 3,
+            moveSpeed: 3.1,
+            rotSpeed: 2.4,
+            walkBob: 0,
+            hurtFlash: 0,
+            faceState: 'normal', // normal, attack, hurt, dead
+            faceTimer: 0
+        };
+
+        // Saldırı (El / Ayak) Durumu
+        const combat = {
+            state: 'idle', // 'idle', 'punch', 'kick'
+            timer: 0,
+            duration: 0,
+            hitApplied: false,
+            punchHand: 'right' // 'right' veya 'left' dönüşümlü yumruk
+        };
+
+        // Gardiyanlar Listesi
+        let guards = [];
+
+        function initGuards() {
+            // Stratejik noktalara yerleştirilmiş hapishane gardiyanları
+            const spawnPoints = [
+                { x: 6.5, y: 3.5 },
+                { x: 4.5, y: 7.5 },
+                { x: 9.5, y: 5.5 },
+                { x: 11.5, y: 3.5 },
+                { x: 7.5, y: 11.5 },
+                { x: 12.5, y: 10.5 },
+                { x: 13.5, y: 13.5 } // Çıkış kapısı nöbetçisi
+            ];
+
+            guards = spawnPoints.map((pt, idx) => ({
+                id: idx,
+                x: pt.x,
+                y: pt.y,
+                hp: 3,
+                maxHp: 3,
+                state: 'idle', // 'idle', 'chase', 'windup', 'attack', 'hurt', 'dead'
+                stateTimer: 0,
+                attackCooldown: 0,
+                animFrame: 0,
+                speed: 1.45 + (idx % 2) * 0.2
+            }));
+        }
+
+        // Oyun Genel Durumu
+        let gameState = 'start'; // 'start', 'playing', 'gameover', 'victory'
+        let statusMessage = 'HÜCREDEN ÇIKTIN! ÇIKIŞ KAPISINI BUL!';
+        let statusTimer = 4.0;
+        let lastTime = 0;
+
+        // Tuş Durumları
+        const keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false,
+            KeyW: false,
+            KeyS_move: false
+        };
+
+        // ==========================================
+        // 4. OYUN BAŞLATMA VE SIFIRLAMA
+        // ==========================================
+        function setStatus(msg, duration = 2.5) {
+            statusMessage = msg;
+            statusTimer = duration;
+        }
+
+        function resetGame() {
+            player.x = 2.0;
+            player.y = 2.0;
+            player.dirX = 1.0;
+            player.dirY = 0.0;
+            player.planeX = 0.0;
+            player.planeY = 0.66;
+            player.hp = 3;
+            player.walkBob = 0;
+            player.hurtFlash = 0;
+            player.faceState = 'normal';
+            player.faceTimer = 0;
+
+            combat.state = 'idle';
+            combat.timer = 0;
+            combat.hitApplied = false;
+
+            initGuards();
+            setStatus('DİKKAT! GARDİYANLAR DEVRİYEDE!', 3.5);
+            gameState = 'playing';
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('endScreen').classList.add('hidden');
+        }
+
+        function triggerEndScreen(isVictory) {
+            gameState = isVictory ? 'victory' : 'gameover';
+            const endScreen = document.getElementById('endScreen');
+            const badge = document.getElementById('endBadge');
+            const title = document.getElementById('endTitle');
+            const sub = document.getElementById('endSubtitle');
+            const stats = document.getElementById('endStats');
+
+            const defeated = guards.filter(g => g.state === 'dead').length;
+            stats.textContent = `Etkisiz Hale Getirilen Gardiyan: ${defeated} / ${guards.length}`;
+
+            if (isVictory) {
+                audio.playVictory();
+                badge.textContent = 'GÖREV TAMAMLANDI';
+                badge.className = 'px-3 py-1 border-2 border-emerald-500 text-emerald-400 text-sm mb-3 tracking-widest';
+                title.textContent = 'ÖZGÜRSÜN!';
+                title.className = 'dos-title text-2xl sm:text-4xl mb-3 text-emerald-400 drop-shadow-[0_4px_0_#064e3b]';
+                sub.textContent = 'Çıkış kapısını açtın ve yüksek güvenlikli hapishaneden kaçmayı başardın!';
+            } else {
+                audio.playGameOver();
+                badge.textContent = 'SİSTEM MESAJI: 0 CAN';
+                badge.className = 'px-3 py-1 border-2 border-red-500 text-red-400 text-sm mb-3 tracking-widest';
+                title.textContent = 'YAKALANDIN!';
+                title.className = 'dos-title text-2xl sm:text-4xl mb-3 text-red-500 drop-shadow-[0_4px_0_#450a0a]';
+                sub.textContent = 'Gardiyanların coplarına yenik düştün ve hücreye geri atıldın.';
+            }
+
+            endScreen.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. DÖVÜŞ SİSTEMİ (A: YUMRUK, S: TEKME)
+        // ==========================================
+        function startAttack(type) {
+            if (gameState !== 'playing') return;
+            if (combat.state !== 'idle') return;
+
+            combat.state = type;
+            combat.hitApplied = false;
+
+            if (type === 'punch') {
+                combat.duration = 0.28;
+                combat.timer = 0.28;
+                combat.punchHand = combat.punchHand === 'right' ? 'left' : 'right';
+                audio.playPunchSwing();
+            } else if (type === 'kick') {
+                combat.duration = 0.44;
+                combat.timer = 0.44;
+                audio.playKickSwing();
+            }
+
+            player.faceState = 'attack';
+            player.faceTimer = 0.3;
+        }
+
+        function resolveMeleeHit() {
+            // Yumruk kısa menzil hızlı (1 damage), Tekme uzun menzil güçlü + geri itme (2 damage)
+            const maxRange = combat.state === 'kick' ? 1.85 : 1.45;
+            const damage = combat.state === 'kick' ? 2 : 1;
+            const knockback = combat.state === 'kick' ? 0.75 : 0.28;
+
+            let bestGuard = null;
+            let bestDist = maxRange;
+
+            for (const g of guards) {
+                if (g.state === 'dead') continue;
+                const dx = g.x - player.x;
+                const dy = g.y - player.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist <= bestDist) {
+                    // Oyuncunun baktığı yönde mi kontrol et (dot product)
+                    const invDist = 1 / (dist || 1);
+                    const dot = (dx * invDist) * player.dirX + (dy * invDist) * player.dirY;
+                    if (dot > 0.65) { // Yaklaşık 95 derecelik ön koni
+                        bestDist = dist;
+                        bestGuard = g;
+                    }
+                }
+            }
+
+            if (bestGuard) {
+                bestGuard.hp -= damage;
+                if (combat.state === 'kick') {
+                    audio.playKickHit();
+                    setStatus('SERT TEKME! GARDİYAN SAVRULDU!', 1.5);
+                } else {
+                    audio.playPunchHit();
+                    setStatus('TAM İSABET! YUMRUK VURDUN!', 1.5);
+                }
+
+                // Geri itme (Duvara sokmadan güvenli şekilde)
+                const pushX = player.dirX * knockback;
+                const pushY = player.dirY * knockback;
+                if (isWalkable(bestGuard.x + pushX, bestGuard.y)) bestGuard.x += pushX;
+                if (isWalkable(bestGuard.x, bestGuard.y + pushY)) bestGuard.y += pushY;
+
+                if (bestGuard.hp <= 0) {
+                    bestGuard.hp = 0;
+                    bestGuard.state = 'dead';
+                    audio.playGuardDown();
+                    setStatus('GARDİYAN ETKİSİZ HALE GETİRİLDİ!', 2.2);
+                } else {
+                    bestGuard.state = 'hurt';
+                    bestGuard.stateTimer = 0.35;
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. HAREKET, ÇARPIŞMA VE YAPAY ZEKA GÜNCELLEME
+        // ==========================================
+        function isWalkable(x, y) {
+            const margin = 0.24;
+            const checks = [
+                [x - margin, y - margin],
+                [x + margin, y - margin],
+                [x - margin, y + margin],
+                [x + margin, y + margin]
+            ];
+            for (const [cx, cy] of checks) {
+                const mx = Math.floor(cx);
+                const my = Math.floor(cy);
+                if (mx < 0 || mx >= MAP_W || my < 0 || my >= MAP_H) return false;
+                if (WORLD_MAP[my][mx] !== 0) return false;
+            }
+            return true;
+        }
+
+        // İki nokta arasında duvar olup olmadığını kontrol et (Görüş hattı)
+        function hasLineOfSight(x0, y0, x1, y1) {
+            const dx = x1 - x0;
+            const dy = y1 - y0;
+            const dist = Math.hypot(dx, dy);
+            const steps = Math.ceil(dist * 4);
+            for (let i = 1; i < steps; i++) {
+                const t = i / steps;
+                const cx = Math.floor(x0 + dx * t);
+                const cy = Math.floor(y0 + dy * t);
+                if (WORLD_MAP[cy] && WORLD_MAP[cy][cx] !== 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function updateGame(dt) {
+            if (gameState !== 'playing') return;
+
+            // Durum mesajı sayacı
+            if (statusTimer > 0) {
+                statusTimer -= dt;
+                if (statusTimer <= 0) {
+                    statusMessage = 'ÇIKIŞ KAPISINI ARA...';
+                }
+            }
+
+            // Hasar ekran parlaması ve yüz ifadesi sayacı
+            if (player.hurtFlash > 0) player.hurtFlash = Math.max(0, player.hurtFlash - dt * 2.5);
+            if (player.faceTimer > 0) {
+                player.faceTimer -= dt;
+                if (player.faceTimer <= 0 && player.hp > 0) {
+                    player.faceState = 'normal';
+                }
+            }
+
+            // Saldırı animasyonu ve vuruş anı
+            if (combat.state !== 'idle') {
+                combat.timer -= dt;
+                const progress = 1 - (combat.timer / combat.duration);
+                // Animasyonun tepe noktasında hasar uygula
+                if (progress >= 0.42 && !combat.hitApplied) {
+                    combat.hitApplied = true;
+                    resolveMeleeHit();
+                }
+                if (combat.timer <= 0) {
+                    combat.state = 'idle';
+                }
+            }
+
+            // Oyuncu Hareketi (Ok Tuşları)
+            let moving = false;
+            const moveStep = player.moveSpeed * dt;
+            const rotStep = player.rotSpeed * dt;
+
+            if (keys.ArrowUp || keys.KeyW) {
+                const nx = player.x + player.dirX * moveStep;
+                const ny = player.y + player.dirY * moveStep;
+                if (isWalkable(nx, player.y)) player.x = nx;
+                if (isWalkable(player.x, ny)) player.y = ny;
+                moving = true;
+            }
+            if (keys.ArrowDown) {
+                const nx = player.x - player.dirX * moveStep * 0.8;
+                const ny = player.y - player.dirY * moveStep * 0.8;
+                if (isWalkable(nx, player.y)) player.x = nx;
+                if (isWalkable(player.x, ny)) player.y = ny;
+                moving = true;
+            }
+            if (keys.ArrowLeft) {
+                // Sola dönüş (Raycasting koordinat sisteminde saat yönünün tersi)
+                const oldDirX = player.dirX;
+                player.dirX = player.dirX * Math.cos(-rotStep) - player.dirY * Math.sin(-rotStep);
+                player.dirY = oldDirX * Math.sin(-rotStep) + player.dirY * Math.cos(-rotStep);
+                const oldPlaneX = player.planeX;
+                player.planeX = player.planeX * Math.cos(-rotStep) - player.planeY * Math.sin(-rotStep);
+                player.planeY = oldPlaneX * Math.sin(-rotStep) + player.planeY * Math.cos(-rotStep);
+            }
+            if (keys.ArrowRight) {
+                // Sağa dönüş
+                const oldDirX = player.dirX;
+                player.dirX = player.dirX * Math.cos(rotStep) - player.dirY * Math.sin(rotStep);
+                player.dirY = oldDirX * Math.sin(rotStep) + player.dirY * Math.cos(rotStep);
+                const oldPlaneX = player.planeX;
+                player.planeX = player.planeX * Math.cos(rotStep) - player.planeY * Math.sin(rotStep);
+                player.planeY = oldPlaneX * Math.sin(rotStep) + player.planeY * Math.cos(rotStep);
+            }
+
+            if (moving) {
+                player.walkBob += dt * 11;
+                audio.playStep();
+            } else {
+                player.walkBob = 0;
+            }
+
+            // ÇIKIŞ KAPISI KONTROLÜ (Haritada 4 numaralı karo)
+            const checkX = Math.floor(player.x + player.dirX * 0.65);
+            const checkY = Math.floor(player.y + player.dirY * 0.65);
+            if (WORLD_MAP[checkY] && WORLD_MAP[checkY][checkX] === 4) {
+                triggerEndScreen(true);
+                return;
+            }
+            // Ayrıca çıkış karosunun hemen yanına yaklaştıysa
+            if (player.x > 14.1 && player.y > 12.6 && player.y < 14.4) {
+                triggerEndScreen(true);
+                return;
+            }
+
+            // Gardiyan Yapay Zekası
+            for (const g of guards) {
+                if (g.state === 'dead') continue;
+
+                if (g.attackCooldown > 0) g.attackCooldown -= dt;
+
+                const dx = player.x - g.x;
+                const dy = player.y - g.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (g.state === 'hurt') {
+                    g.stateTimer -= dt;
+                    if (g.stateTimer <= 0) {
+                        g.state = 'chase';
+                    }
+                    continue;
+                }
+
+                if (g.state === 'idle') {
+                    if (dist < 7.5 && hasLineOfSight(g.x, g.y, player.x, player.y)) {
+                        g.state = 'chase';
+                        audio.playGuardAlert();
+                        setStatus('GARDİYAN SENİ GÖRDÜ! DİKKAT ET!', 2.0);
+                    }
+                } else if (g.state === 'chase') {
+                    g.animFrame += dt * 6;
+                    if (dist > 1.05) {
+                        const vx = (dx / dist) * g.speed * dt;
+                        const vy = (dy / dist) * g.speed * dt;
+                        if (isWalkable(g.x + vx, g.y)) g.x += vx;
+                        if (isWalkable(g.x, g.y + vy)) g.y += vy;
+                    } else if (g.attackCooldown <= 0) {
+                        // Saldırı hazırlığı (Copla vurmadan kısa uyarı anı)
+                        g.state = 'windup';
+                        g.stateTimer = 0.38;
+                    }
+                } else if (g.state === 'windup') {
+                    g.stateTimer -= dt;
+                    if (g.stateTimer <= 0) {
+                        g.state = 'attack';
+                        g.stateTimer = 0.25;
+                        g.attackCooldown = 1.15;
+
+                        // Oyuncu hala menzildeyse hasar ver
+                        if (dist <= 1.35) {
+                            player.hp -= 1;
+                            player.hurtFlash = 0.85;
+                            player.faceState = 'hurt';
+                            player.faceTimer = 0.65;
+                            audio.playPlayerHurt();
+                            setStatus(`GARDİYAN COPLA VURDU! KALAN CAN: ${player.hp}/3`, 2.2);
+
+                            if (player.hp <= 0) {
+                                player.hp = 0;
+                                player.faceState = 'dead';
+                                triggerEndScreen(false);
+                                return;
+                            }
+                        }
+                    }
+                } else if (g.state === 'attack') {
+                    g.stateTimer -= dt;
+                    if (g.stateTimer <= 0) {
+                        g.state = 'chase';
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. 3D RAYCASTING VE SPRITE RENDER MOTORU
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const SCREEN_W = 320;
+        const HUD_H = 38;
+        const VIEW_H = 200 - HUD_H; // 162 piksel 3D görünüm alanı
+        const zBuffer = new Float32Array(SCREEN_W);
+
+        // Gardiyan Piksel Sanatı Çizici (Dinamik 2D Sprite)
+        function drawGuardSprite(ctx, g, x, y, w, h) {
+            ctx.save();
+            const isHurt = g.state === 'hurt';
+            const isDead = g.state === 'dead';
+            const isWindup = g.state === 'windup';
+            const isAttack = g.state === 'attack';
+
+            if (isDead) {
+                // Yerde yatan etkisiz gardiyan
+                const floorY = y + h * 0.78;
+                const bodyH = h * 0.22;
+                ctx.fillStyle = '#1e3a8a'; // Lacivert üniforma
+                ctx.fillRect(x + w * 0.12, floorY, w * 0.76, bodyH);
+                ctx.fillStyle = '#172554'; // Şapka
+                ctx.fillRect(x + w * 0.08, floorY + bodyH * 0.2, w * 0.16, bodyH * 0.6);
+                ctx.fillStyle = '#fca5a5'; // Yüz
+                ctx.fillRect(x + w * 0.22, floorY + bodyH * 0.2, w * 0.14, bodyH * 0.6);
+                ctx.fillStyle = '#111827'; // Botlar
+                ctx.fillRect(x + w * 0.78, floorY + bodyH * 0.1, w * 0.15, bodyH * 0.8);
+                ctx.restore();
+                return;
+            }
+
+            const walkShift = (g.state === 'chase') ? Math.sin(g.animFrame * 2) * (w * 0.04) : 0;
+
+            // Gölge
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(x + w * 0.2, y + h * 0.92, w * 0.6, h * 0.08);
+
+            // Bacaklar (Koyu lacivert pantolon + siyah botlar)
+            ctx.fillStyle = isHurt ? '#ffffff' : '#172554';
+            ctx.fillRect(x + w * 0.30 + walkShift, y + h * 0.56, w * 0.16, h * 0.34);
+            ctx.fillRect(x + w * 0.54 - walkShift, y + h * 0.56, w * 0.16, h * 0.34);
+
+            // Botlar
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(x + w * 0.28 + walkShift, y + h * 0.88, w * 0.19, h * 0.10);
+            ctx.fillRect(x + w * 0.53 - walkShift, y + h * 0.88, w * 0.19, h * 0.10);
+
+            // Gövde (Polis/Gardiyan Mavi Gömleği + Kemer + Rozet)
+            ctx.fillStyle = isHurt ? '#ef4444' : '#1d4ed8';
+            ctx.fillRect(x + w * 0.24, y + h * 0.26, w * 0.52, h * 0.33);
+
+            // Kemer ve Altın Toka
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(x + w * 0.24, y + h * 0.53, w * 0.52, h * 0.06);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(x + w * 0.46, y + h * 0.53, w * 0.08, h * 0.06);
+
+            // Göğüs Rozeti
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(x + w * 0.58, y + h * 0.33, w * 0.08, h * 0.08);
+
+            // Kafa ve Gardiyan Şapkası
+            ctx.fillStyle = isHurt ? '#fca5a5' : '#fdba74';
+            ctx.fillRect(x + w * 0.36, y + h * 0.11, w * 0.28, h * 0.16);
+
+            // Gözler (Kızgın kaşlar)
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + w * 0.41, y + h * 0.16, w * 0.05, h * 0.03);
+            ctx.fillRect(x + w * 0.54, y + h * 0.16, w * 0.05, h * 0.03);
+
+            // Şapka
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(x + w * 0.32, y + h * 0.04, w * 0.36, h * 0.08);
+            ctx.fillStyle = '#09090b'; // Şapka siperliği
+            ctx.fillRect(x + w * 0.34, y + h * 0.10, w * 0.32, h * 0.03);
+            ctx.fillStyle = '#facc15'; // Şapka arması
+            ctx.fillRect(x + w * 0.47, y + h * 0.06, w * 0.06, h * 0.03);
+
+            // Kollar ve Cop (Nightstick)
+            ctx.fillStyle = isHurt ? '#ef4444' : '#1e40af';
+            // Sol kol
+            ctx.fillRect(x + w * 0.14, y + h * 0.28, w * 0.11, h * 0.24);
+            // Sağ kol ve cop hareketi
+            if (isWindup) {
+                // Copu havaya kaldırmış
+                ctx.fillRect(x + w * 0.74, y + h * 0.16, w * 0.11, h * 0.22);
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(x + w * 0.78, y + h * 0.02, w * 0.06, h * 0.22);
+            } else if (isAttack) {
+                // Copu öne savurmuş
+                ctx.fillRect(x + w * 0.72, y + h * 0.32, w * 0.14, h * 0.20);
+                ctx.fillStyle = '#ef4444'; // Darbe efekti
+                ctx.fillRect(x + w * 0.62, y + h * 0.38, w * 0.26, h * 0.08);
+            } else {
+                // Normal elde cop
+                ctx.fillRect(x + w * 0.75, y + h * 0.28, w * 0.11, h * 0.24);
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(x + w * 0.78, y + h * 0.46, w * 0.05, h * 0.22);
+            }
+
+            // Gardiyan Can Çubuğu (Hasar aldıysa üstünde görünsün)
+            if (g.hp < g.maxHp) {
+                const barW = w * 0.5;
+                const barH = Math.max(2, h * 0.04);
+                const bx = x + (w - barW) / 2;
+                const by = y - barH - 2;
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(bx, by, barW * (g.hp / g.maxHp), barH);
+            }
+
+            ctx.restore();
+        }
+
+        // Birinci Şahıs Eller ve Ayaklar (Viewmodel)
+        function drawFirstPersonLimbs() {
+            const bobX = Math.cos(player.walkBob) * 5;
+            const bobY = Math.abs(Math.sin(player.walkBob)) * 4;
+            const baseY = VIEW_H;
+
+            // --- TEKME ANİMASYONU (S TUŞU: AYAK VE BACAĞIMIZ GÖRÜNÜR) ---
+            if (combat.state === 'kick') {
+                const progress = 1 - (combat.timer / combat.duration);
+                // Sinüs eğrisi ile ileri uzanan tekme hareketi
+                const kickExtend = Math.sin(progress * Math.PI);
+                const legTopY = baseY - (kickExtend * 82);
+                const legX = SCREEN_W * 0.48 - (kickExtend * 14);
+
+                // Turuncu Mahkum Pantolonu (Bacak)
+                ctx.fillStyle = '#c2410c';
+                ctx.fillRect(legX + 6, legTopY + 26, 44, baseY - legTopY);
+                // Pantolon kıvrım gölgesi
+                ctx.fillStyle = '#9a3412';
+                ctx.fillRect(legX + 10, legTopY + 34, 8, baseY - legTopY);
+                ctx.fillRect(legX + 36, legTopY + 28, 12, baseY - legTopY);
+
+                // Ağır Siyah Mahkum Botu (Tabanı bize/ileriye dönük)
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(legX, legTopY, 56, 32);
+                // Bot tabanı tırtıkları
+                ctx.fillStyle = '#3f3f46';
+                ctx.fillRect(legX + 2, legTopY + 2, 52, 24);
+                ctx.fillStyle = '#09090b';
+                for (let ty = 6; ty < 22; ty += 5) {
+                    ctx.fillRect(legX + 5, legTopY + ty, 46, 2);
+                }
+                // Bot burnu parlaması
+                ctx.fillStyle = '#71717a';
+                ctx.fillRect(legX + 8, legTopY + 2, 40, 3);
+            }
+
+            // --- ELLER / YUMRUKLAR (HER ZAMAN EKRANDA, A TUŞUYLA YUMRUK SAVURUR) ---
+            let leftPunchOffset = 0;
+            let rightPunchOffset = 0;
+            let leftScale = 1;
+            let rightScale = 1;
+
+            if (combat.state === 'punch') {
+                const progress = 1 - (combat.timer / combat.duration);
+                const thrust = Math.sin(progress * Math.PI);
+                if (combat.punchHand === 'left') {
+                    leftPunchOffset = thrust * 46;
+                    leftScale = 1 + thrust * 0.25;
+                } else {
+                    rightPunchOffset = thrust * 46;
+                    rightScale = 1 + thrust * 0.25;
+                }
+            }
+
+            // Sol El & Ön Kol
+            drawFist(
+                52 + bobX + (leftPunchOffset * 0.85),
+                baseY - 34 + bobY - leftPunchOffset,
+                leftScale,
+                true
+            );
+
+            // Sağ El & Ön Kol
+            drawFist(
+                SCREEN_W - 88 + bobX - (rightPunchOffset * 0.85),
+                baseY - 34 + bobY - rightPunchOffset,
+                rightScale,
+                false
+            );
+        }
+
+        function drawFist(x, y, scale, isLeft) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            // Turuncu mahkum tulumu kol manşeti
+            ctx.fillStyle = '#ea580c';
+            if (isLeft) {
+                ctx.fillRect(-16, 22, 34, 30);
+                ctx.fillStyle = '#9a3412';
+                ctx.fillRect(-16, 22, 34, 4);
+            } else {
+                ctx.fillRect(18, 22, 34, 30);
+                ctx.fillStyle = '#9a3412';
+                ctx.fillRect(18, 22, 34, 4);
+            }
+
+            // Ön kol (Ten rengi)
+            ctx.fillStyle = '#e09f67';
+            ctx.fillRect(2, 12, 32, 24);
+            ctx.fillStyle = '#c27d46';
+            ctx.fillRect(isLeft ? 2 : 28, 12, 6, 24);
+
+            // Sıkılmış Yumruk
+            ctx.fillStyle = '#f1b580';
+            ctx.fillRect(0, 0, 36, 20);
+
+            // Parmak boğumları ve çizgileri
+            ctx.fillStyle = '#9c5a2b';
+            ctx.fillRect(0, 0, 36, 2); // Üst kenar
+            ctx.fillRect(8, 2, 2, 10);
+            ctx.fillRect(17, 2, 2, 10);
+            ctx.fillRect(26, 2, 2, 10);
+            ctx.fillRect(2, 12, 32, 3); // Parmak kıvrımı
+
+            // Başparmak
+            ctx.fillStyle = '#d99359';
+            if (isLeft) {
+                ctx.fillRect(26, 10, 12, 8);
+            } else {
+                ctx.fillRect(-2, 10, 12, 8);
+            }
+
+            ctx.restore();
+        }
+
+        // Klasik MS-DOS Alt Durum Çubuğu (HUD)
+        function drawHUD() {
+            const hudY = VIEW_H;
+
+            // Metalik Gri DOS Paneli
+            ctx.fillStyle = '#27272a';
+            ctx.fillRect(0, hudY, SCREEN_W, HUD_H);
+
+            // Üst ve Alt 3D Çerçeve Çizgileri
+            ctx.fillStyle = '#71717a';
+            ctx.fillRect(0, hudY, SCREEN_W, 2);
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(0, 198, SCREEN_W, 2);
+
+            // Panel Bölücü Çizgiler
+            const dividers = [96, 142, 178, 242];
+            dividers.forEach(dx => {
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(dx, hudY + 2, 2, HUD_H - 4);
+                ctx.fillStyle = '#52525b';
+                ctx.fillRect(dx + 2, hudY + 2, 1, HUD_H - 4);
+            });
+
+            // 1. BÖLÜM: CAN (3 KALP VE SAYI)
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = 'bold 8px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText('CAN DURUMU', 8, hudY + 11);
+
+            // 3 Piksel Kalp Çizimi
+            for (let i = 0; i < player.maxHp; i++) {
+                const hx = 8 + i * 18;
+                const hy = hudY + 16;
+                const active = i < player.hp;
+                drawPixelHeart(hx, hy, active);
+            }
+            ctx.fillStyle = player.hp === 1 ? '#ef4444' : '#facc15';
+            ctx.font = 'bold 11px monospace';
+            ctx.fillText(`${player.hp}/3`, 66, hudY + 27);
+
+            // 2. BÖLÜM: GARDİYAN SAYISI
+            const aliveGuards = guards.filter(g => g.state !== 'dead').length;
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = 'bold 7px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('GARDİYAN', 120, hudY + 11);
+            ctx.fillStyle = aliveGuards > 0 ? '#f87171' : '#34d399';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(`${aliveGuards}`, 120, hudY + 28);
+
+            // 3. BÖLÜM: MAHKUM PORTRE YÜZÜ (DOOM GUY STİLİ)
+            drawPrisonerFace(146, hudY + 4, 28, 30);
+
+            // 4. BÖLÜM: AKTİF SALDIRI / TUŞ REHBERİ
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = 'bold 7px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('DÖVÜŞ', 211, hudY + 11);
+            ctx.fillStyle = combat.state === 'kick' ? '#fb923c' : (combat.state === 'punch' ? '#f87171' : '#e4e4e7');
+            ctx.font = 'bold 9px monospace';
+            const actionLabel = combat.state === 'kick' ? 'TEKME!' : (combat.state === 'punch' ? 'YUMRUK!' : 'A:YUM S:TEK');
+            ctx.fillText(actionLabel, 211, hudY + 26);
+
+            // 5. BÖLÜM: MİNİ RADAR HARİTA (SAĞ KÖŞE)
+            drawMiniMap(248, hudY + 4, 66, 30);
+
+            // Üst Ekranda Kayan/Sabit Retro Mesaj Satırı
+            if (statusTimer > 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+                ctx.fillRect(0, 0, SCREEN_W, 13);
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 8px monospace';
+                ctx.textAlign = 'left';
+                ctx.fillText('> ' + statusMessage, 5, 9);
+            }
+        }
+
+        function drawPixelHeart(x, y, active) {
+            ctx.fillStyle = active ? '#dc2626' : '#3f3f46';
+            ctx.fillRect(x + 2, y, 4, 2);
+            ctx.fillRect(x + 8, y, 4, 2);
+            ctx.fillRect(x, y + 2, 14, 4);
+            ctx.fillRect(x + 2, y + 6, 10, 3);
+            ctx.fillRect(x + 4, y + 9, 6, 2);
+            ctx.fillRect(x + 6, y + 11, 2, 2);
+            if (active) {
+                ctx.fillStyle = '#fca5a5';
+                ctx.fillRect(x + 2, y + 2, 2, 2);
+            }
+        }
+
+        function drawPrisonerFace(x, y, w, h) {
+            // Arka plan
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(x, y, w, h);
+
+            // Kafa şekli
+            ctx.fillStyle = '#e09f67';
+            ctx.fillRect(x + 5, y + 4, 18, 22);
+
+            // Kısa mahkum saçı
+            ctx.fillStyle = '#3f2e21';
+            ctx.fillRect(x + 5, y + 3, 18, 4);
+
+            // Gözler
+            if (player.faceState === 'dead') {
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(x + 8, y + 11, 4, 2);
+                ctx.fillRect(x + 16, y + 11, 4, 2);
+            } else {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x + 8, y + 10, 4, 3);
+                ctx.fillRect(x + 16, y + 10, 4, 3);
+                ctx.fillStyle = '#000000';
+                const lookShift = Math.round(Math.sin(performance.now() * 0.003));
+                ctx.fillRect(x + 9 + lookShift, y + 10, 2, 3);
+                ctx.fillRect(x + 17 + lookShift, y + 10, 2, 3);
+            }
+
+            // Ağız ifadesi
+            ctx.fillStyle = '#451a03';
+            if (player.faceState === 'attack') {
+                // Bağıran / diş sıkan ifade
+                ctx.fillRect(x + 9, y + 19, 10, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x + 10, y + 20, 8, 2);
+            } else if (player.faceState === 'hurt') {
+                // Acı ifadesi
+                ctx.fillRect(x + 11, y + 18, 6, 5);
+            } else {
+                // Kararlı ifade
+                ctx.fillRect(x + 10, y + 20, 8, 2);
+            }
+
+            // Can azaldıkça yüzde yara izi
+            if (player.hp <= 2) {
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(x + 6, y + 14, 2, 5);
+            }
+            if (player.hp <= 1) {
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(x + 19, y + 7, 3, 6);
+                ctx.fillRect(x + 12, y + 23, 3, 3);
+            }
+        }
+
+        function drawMiniMap(x, y, w, h) {
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(x, y, w, h);
+
+            const scaleX = w / MAP_W;
+            const scaleY = h / MAP_H;
+
+            for (let my = 0; my < MAP_H; my++) {
+                for (let mx = 0; mx < MAP_W; mx++) {
+                    const cell = WORLD_MAP[my][mx];
+                    if (cell > 0) {
+                        ctx.fillStyle = cell === 4 ? '#10b981' : '#52525b';
+                        ctx.fillRect(x + mx * scaleX, y + my * scaleY, Math.ceil(scaleX), Math.ceil(scaleY));
+                    }
+                }
+            }
+
+            // Gardiyan noktaları
+            for (const g of guards) {
+                if (g.state === 'dead') continue;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(x + g.x * scaleX - 1, y + g.y * scaleY - 1, 2, 2);
+            }
+
+            // Oyuncu noktası ve bakış yönü
+            const px = x + player.x * scaleX;
+            const py = y + player.y * scaleY;
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + player.dirX * 5, py + player.dirY * 5);
+            ctx.stroke();
+        }
+
+        function renderScene() {
+            // 1. Tavan ve Zemin Gradyanı (Atmosferik Karanlık Hapishane)
+            const ceilingGrad = ctx.createLinearGradient(0, 0, 0, VIEW_H / 2);
+            ceilingGrad.addColorStop(0, '#09090b');
+            ceilingGrad.addColorStop(1, '#1f232b');
+            ctx.fillStyle = ceilingGrad;
+            ctx.fillRect(0, 0, SCREEN_W, VIEW_H / 2);
+
+            const floorGrad = ctx.createLinearGradient(0, VIEW_H / 2, 0, VIEW_H);
+            floorGrad.addColorStop(0, '#181a1f');
+            floorGrad.addColorStop(1, '#32363f');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, VIEW_H / 2, SCREEN_W, VIEW_H / 2);
+
+            // 2. Duvar Raycasting Döngüsü (Her dikey piksel sütunu için)
+            for (let x = 0; x < SCREEN_W; x++) {
+                const cameraX = 2 * x / SCREEN_W - 1;
+                const rayDirX = player.dirX + player.planeX * cameraX;
+                const rayDirY = player.dirY + player.planeY * cameraX;
+
+                let mapX = Math.floor(player.x);
+                let mapY = Math.floor(player.y);
+
+                let sideDistX;
+                let sideDistY;
+
+                const deltaDistX = (rayDirX === 0) ? 1e30 : Math.abs(1 / rayDirX);
+                const deltaDistY = (rayDirY === 0) ? 1e30 : Math.abs(1 / rayDirY);
+                let perpWallDist;
+
+                let stepX;
+                let stepY;
+                let hit = 0;
+                let side = 0;
+
+                if (rayDirX < 0) {
+                    stepX = -1;
+                    sideDistX = (player.x - mapX) * deltaDistX;
+                } else {
+                    stepX = 1;
+                    sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+                }
+
+                if (rayDirY < 0) {
+                    stepY = -1;
+                    sideDistY = (player.y - mapY) * deltaDistY;
+                } else {
+                    stepY = 1;
+                    sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+                }
+
+                // DDA Algoritması
+                while (hit === 0) {
+                    if (sideDistX < sideDistY) {
+                        sideDistX += deltaDistX;
+                        mapX += stepX;
+                        side = 0;
+                    } else {
+                        sideDistY += deltaDistY;
+                        mapY += stepY;
+                        side = 1;
+                    }
+                    if (mapY >= 0 && mapY < MAP_H && mapX >= 0 && mapX < MAP_W) {
+                        if (WORLD_MAP[mapY][mapX] > 0) hit = WORLD_MAP[mapY][mapX];
+                    } else {
+                        hit = 1;
+                    }
+                }
+
+                if (side === 0) {
+                    perpWallDist = (sideDistX - deltaDistX);
+                } else {
+                    perpWallDist = (sideDistY - deltaDistY);
+                }
+
+                zBuffer[x] = perpWallDist;
+
+                const lineHeight = Math.floor(VIEW_H / (perpWallDist || 0.001));
+                let drawStart = Math.floor(-lineHeight / 2 + VIEW_H / 2);
+                let drawEnd = Math.floor(lineHeight / 2 + VIEW_H / 2);
+
+                // Doku X koordinatı
+                let wallX;
+                if (side === 0) {
+                    wallX = player.y + perpWallDist * rayDirY;
+                } else {
+                    wallX = player.x + perpWallDist * rayDirX;
+                }
+                wallX -= Math.floor(wallX);
+
+                let texX = Math.floor(wallX * TEX_SIZE);
+                if (side === 0 && rayDirX > 0) texX = TEX_SIZE - texX - 1;
+                if (side === 1 && rayDirY < 0) texX = TEX_SIZE - texX - 1;
+
+                const texCanvas = textures[hit] || textures[1];
+                ctx.drawImage(
+                    texCanvas,
+                    texX, 0, 1, TEX_SIZE,
+                    x, drawStart, 1, drawEnd - drawStart
+                );
+
+                // Derinlik ve Yön Gölgelendirmesi (Karanlık Hapishane Atmosferi)
+                let shadeAlpha = Math.min(0.82, perpWallDist * 0.085);
+                if (side === 1) shadeAlpha = Math.min(0.88, shadeAlpha + 0.16);
+                if (shadeAlpha > 0.02) {
+                    ctx.fillStyle = `rgba(0, 0, 0, ${shadeAlpha})`;
+                    ctx.fillRect(x, Math.max(0, drawStart), 1, Math.min(VIEW_H, drawEnd) - Math.max(0, drawStart));
+                }
+            }
+
+            // 3. 3D Uzaydaki Gardiyan Sprite'larını Mesafeye Göre Sırala ve Çiz
+            const sortedGuards = guards.map(g => {
+                const dx = g.x - player.x;
+                const dy = g.y - player.y;
+                return { guard: g, distSq: dx * dx + dy * dy };
+            }).sort((a, b) => b.distSq - a.distSq);
+
+            const invDet = 1.0 / (player.planeX * player.dirY - player.dirX * player.planeY);
+
+            for (const item of sortedGuards) {
+                const g = item.guard;
+                const spriteX = g.x - player.x;
+                const spriteY = g.y - player.y;
+
+                const transformX = invDet * (player.dirY * spriteX - player.dirX * spriteY);
+                const transformY = invDet * (-player.planeY * spriteX + player.planeX * spriteY);
+
+                if (transformY <= 0.15) continue; // Kameranın arkasındaysa çizme
+
+                const spriteScreenX = Math.floor((SCREEN_W / 2) * (1 + transformX / transformY));
+                const spriteHeight = Math.abs(Math.floor(VIEW_H / transformY));
+                const spriteWidth = spriteHeight;
+
+                const drawStartY = Math.floor(-spriteHeight / 2 + VIEW_H / 2);
+                const drawStartX = Math.floor(-spriteWidth / 2 + spriteScreenX);
+
+                // Z-Buffer duvar arkası gizleme kontrolü (Sprite merkez şeritleri duvar arkasında mı?)
+                const leftClamped = Math.max(0, drawStartX);
+                const rightClamped = Math.min(SCREEN_W - 1, drawStartX + spriteWidth);
+
+                let visibleStripes = 0;
+                for (let sx = leftClamped; sx <= rightClamped; sx += 2) {
+                    if (transformY < zBuffer[sx]) {
+                        visibleStripes++;
+                    }
+                }
+
+                if (visibleStripes > 0) {
+                    // Kısmi duvar gizlemesi için kırpma bölgesi (clip) hesapla
+                    ctx.save();
+                    ctx.beginPath();
+                    for (let sx = leftClamped; sx <= rightClamped; sx++) {
+                        if (transformY < zBuffer[sx]) {
+                            ctx.rect(sx, 0, 1, VIEW_H);
+                        }
+                    }
+                    ctx.clip();
+
+                    drawGuardSprite(ctx, g, drawStartX, drawStartY, spriteWidth, spriteHeight);
+
+                    // Uzaklık gölgesi
+                    const spriteShade = Math.min(0.75, transformY * 0.08);
+                    if (spriteShade > 0.05) {
+                        ctx.fillStyle = `rgba(0, 0, 0, ${spriteShade})`;
+                        ctx.fillRect(drawStartX, drawStartY, spriteWidth, spriteHeight);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            // 4. Birinci Şahıs Eller ve Tekme Atan Ayak
+            drawFirstPersonLimbs();
+
+            // 5. Hasar Alındığında Kırmızı Ekran Parlaması
+            if (player.hurtFlash > 0) {
+                ctx.fillStyle = `rgba(220, 38, 38, ${player.hurtFlash * 0.45})`;
+                ctx.fillRect(0, 0, SCREEN_W, VIEW_H);
+            }
+
+            // 6. Alt DOS Durum Çubuğu (HUD)
+            drawHUD();
+        }
+
+        // ==========================================
+        // 8. ANA OYUN DÖNGÜSÜ VE GİRDİ OLAYLARI
+        // ==========================================
+        function gameLoop(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            updateGame(dt);
+            renderScene();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Klavye Kontrolleri
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            audio.init();
+
+            if (e.code === 'Enter') {
+                if (gameState === 'start' || gameState === 'gameover' || gameState === 'victory') {
+                    resetGame();
+                    return;
+                }
+            }
+
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.ArrowUp = true;
+            if (e.code === 'ArrowDown') keys.ArrowDown = true;
+            if (e.code === 'ArrowLeft') keys.ArrowLeft = true;
+            if (e.code === 'ArrowRight') keys.ArrowRight = true;
+
+            // A Tuşu: Yumruk | S Tuşu: Tekme
+            if (e.code === 'KeyA' && !e.repeat) {
+                startAttack('punch');
+                document.getElementById('btnPunch').classList.add('pressed');
+            }
+            if (e.code === 'KeyS' && !e.repeat) {
+                startAttack('kick');
+                document.getElementById('btnKick').classList.add('pressed');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.ArrowUp = false;
+            if (e.code === 'ArrowDown') keys.ArrowDown = false;
+            if (e.code === 'ArrowLeft') keys.ArrowLeft = false;
+            if (e.code === 'ArrowRight') keys.ArrowRight = false;
+
+            if (e.code === 'KeyA') document.getElementById('btnPunch').classList.remove('pressed');
+            if (e.code === 'KeyS') document.getElementById('btnKick').classList.remove('pressed');
+        });
+
+        // Ekran Üstü Buton Bağlantıları (Fare ve Dokunmatik)
+        function bindHoldButton(btnId, keyName) {
+            const btn = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                audio.init();
+                keys[keyName] = true;
+                btn.classList.add('pressed');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                keys[keyName] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release);
+        }
+
+        bindHoldButton('btnUp', 'ArrowUp');
+        bindHoldButton('btnDown', 'ArrowDown');
+        bindHoldButton('btnLeft', 'ArrowLeft');
+        bindHoldButton('btnRight', 'ArrowRight');
+
+        const btnPunch = document.getElementById('btnPunch');
+        const btnKick = document.getElementById('btnKick');
+
+        ['mousedown', 'touchstart'].forEach(evt => {
+            btnPunch.addEventListener(evt, (e) => {
+                e.preventDefault();
+                audio.init();
+                startAttack('punch');
+            }, { passive: false });
+
+            btnKick.addEventListener(evt, (e) => {
+                e.preventDefault();
+                audio.init();
+                startAttack('kick');
+            }, { passive: false });
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            audio.init();
+            resetGame();
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            audio.init();
+            resetGame();
+        });
+
+        document.getElementById('muteBtn').addEventListener('click', (e) => {
+            audio.init();
+            const isMuted = audio.toggleMute();
+            e.target.textContent = isMuted ? 'SES: KAPALI' : 'SES: AÇIK';
+        });
+
+        // Başlangıç Hazırlığı
+        window.onload = function () {
+            generateTextures();
+            initGuards();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
