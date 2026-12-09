@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LEGEN_YARISI.EXE - 1994 DOS 3D Leğen Yarışı</title>
+    <!-- Retro DOS Fontları -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <!-- Three.js 3D Motoru -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --dos-bg: #000084;
+            --dos-border: #aaaaaa;
+            --dos-highlight: #ffff55;
+            --dos-green: #55ff55;
+            --dos-red: #ff5555;
+            --dos-cyan: #55ffff;
+            --dos-magenta: #ff55ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0a0a0c;
+            color: #ffffff;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* DOS Monitör Çerçevesi */
+        #dos-monitor {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1200px;
+            max-height: 850px;
+            border: 8px solid #3a3a3e;
+            border-radius: 16px;
+            background: #000;
+            box-shadow: 0 0 40px rgba(0, 255, 100, 0.15), inset 0 0 20px rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Üst DOS Başlık Çubuğu */
+        #dos-header {
+            background: #0000a8;
+            color: #ffffff;
+            padding: 6px 14px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 11px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid #aaaaaa;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        #dos-header .title-blink {
+            color: #ffff55;
+            text-shadow: 2px 2px #000;
+        }
+
+        /* Oyun Alanı Container */
+        #game-viewport {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #388e3c;
+        }
+
+        /* 3D Canvas - Piksel DOS Hissiyatı */
+        #game-canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* CRT Scanline Efekti */
+        .crt-overlay {
+            pointer-events: none;
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.28) 50%
+            ), linear-gradient(
+                90deg,
+                rgba(255, 0, 0, 0.04),
+                rgba(0, 255, 0, 0.02),
+                rgba(0, 0, 255, 0.04)
+            );
+            background-size: 100% 4px, 6px 100%;
+            z-index: 15;
+        }
+
+        /* Karakter İsim Etiketleri (3D -> 2D Projeksiyon) */
+        #labels-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .racer-tag {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            font-family: 'Press Start 2P', monospace;
+            font-size: 11px;
+            padding: 3px 6px;
+            background: rgba(0, 0, 0, 0.78);
+            border: 2px solid #fff;
+            border-radius: 4px;
+            white-space: nowrap;
+            text-shadow: 1px 1px #000;
+            transition: transform 0.05s linear;
+        }
+
+        .racer-status {
+            display: block;
+            font-size: 9px;
+            margin-top: 2px;
+            text-align: center;
+        }
+
+        /* HUD (Oyun İçi Üst Bilgi Paneli) */
+        #hud-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 12;
+            pointer-events: none;
+            gap: 8px;
+        }
+
+        .dos-box {
+            background: rgba(0, 0, 132, 0.88);
+            border: 3px solid #aaaaaa;
+            box-shadow: 4px 4px 0px #000000;
+            padding: 8px 12px;
+            border-radius: 4px;
+        }
+
+        #timer-box {
+            text-align: center;
+            min-width: 150px;
+        }
+
+        #timer-label {
+            font-size: 14px;
+            color: #55ffff;
+            letter-spacing: 1px;
+        }
+
+        #timer-value {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 22px;
+            color: #ffff55;
+            text-shadow: 2px 2px #000;
+            margin-top: 4px;
+        }
+
+        #timer-value.urgent {
+            color: #ff5555;
+            animation: blink 0.5s infinite;
+        }
+
+        /* Canlı Sıralama Tablosu */
+        #leaderboard-box {
+            min-width: 210px;
+            font-size: 16px;
+        }
+
+        .lb-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 2px 0;
+            border-bottom: 1px dashed rgba(255,255,255,0.2);
+        }
+        .lb-row:last-child { border-bottom: none; }
+
+        /* Ekran İçi Komik Sümük Sıçrama Efekti */
+        #slime-splatter {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 11;
+            opacity: 0;
+            transition: opacity 0.4s ease-out;
+            background: radial-gradient(circle at 30% 40%, rgba(124, 252, 0, 0.65) 0%, transparent 25%),
+                        radial-gradient(circle at 70% 60%, rgba(50, 205, 50, 0.7) 0%, transparent 30%),
+                        radial-gradient(circle at 50% 25%, rgba(173, 255, 47, 0.6) 0%, transparent 20%);
+        }
+
+        /* Olay Bildirim Bandı (Ticker) */
+        #event-banner {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid #ffff55;
+            color: #55ff55;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 11px;
+            padding: 8px 14px;
+            border-radius: 4px;
+            z-index: 12;
+            white-space: nowrap;
+            max-width: 92%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: none;
+            box-shadow: 3px 3px 0 #000;
+        }
+
+        /* Tam Ekran Menüler (Başlangıç ve Bitiş) */
+        .modal-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 110, 0.92);
+            z-index: 18;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            overflow-y: auto;
+        }
+
+        .dos-window {
+            background: #000084;
+            border: 4px double #ffffff;
+            box-shadow: 8px 8px 0px #000000;
+            padding: 20px 24px;
+            max-width: 680px;
+            width: 100%;
+            border-radius: 6px;
+        }
+
+        .game-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(18px, 3.5vw, 28px);
+            color: #ffff55;
+            text-shadow: 3px 3px #aa0000;
+            margin: 0 0 10px 0;
+            line-height: 1.4;
+        }
+
+        .subtitle {
+            font-size: 20px;
+            color: #55ffff;
+            margin-bottom: 16px;
+        }
+
+        /* Yarışmacı Kartları */
+        .racers-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 16px 0;
+            text-align: left;
+        }
+
+        @media (min-width: 600px) {
+            .racers-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .racer-card {
+            background: #000055;
+            border: 2px solid #aaaaaa;
+            padding: 10px;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .basin-icon {
+            width: 44px;
+            height: 22px;
+            border-radius: 4px 4px 18px 18px;
+            border: 2px solid #fff;
+            margin-bottom: 8px;
+            box-shadow: 0 3px 0 #000;
+        }
+
+        /* Retro DOS Butonları */
+        .dos-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(13px, 2.2vw, 16px);
+            background: #00aa00;
+            color: #ffffff;
+            border: 3px solid #ffffff;
+            box-shadow: 5px 5px 0px #000000;
+            padding: 14px 24px;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: transform 0.08s, background 0.15s;
+            margin: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .dos-btn:hover {
+            background: #55ff55;
+            color: #000000;
+            transform: translate(-1px, -1px);
+        }
+
+        .dos-btn:active {
+            transform: translate(3px, 3px);
+            box-shadow: 2px 2px 0px #000000;
+        }
+
+        .dos-btn-small {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            background: #555555;
+            color: #ffffff;
+            border: 2px solid #aaaaaa;
+            box-shadow: 2px 2px 0 #000;
+            padding: 6px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .dos-btn-small:hover {
+            background: #777777;
+            color: #ffff55;
+        }
+
+        /* Alt Kontrol Çubuğu */
+        #dos-footer {
+            background: #222226;
+            border-top: 3px solid #aaaaaa;
+            padding: 8px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        /* Bitiş Ekranı Kupa Animasyonu */
+        .trophy-container {
+            margin: 10px auto;
+            animation: floatTrophy 1.8s ease-in-out infinite;
+        }
+
+        @keyframes floatTrophy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-8px) scale(1.05); }
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="dos-monitor">
+    <!-- Üst DOS Çubuğu -->
+    <div id="dos-header">
+        <div>C:\OYUNLAR\LEGEN_YARISI.EXE</div>
+        <div class="title-blink">3D VGA 320x240 [60 FPS]</div>
+    </div>
+
+    <!-- Ana 3D Oyun Görünümü -->
+    <div id="game-viewport">
+        <canvas id="game-canvas"></canvas>
+        
+        <!-- 3D Karakter İsim Etiketleri -->
+        <div id="labels-layer"></div>
+
+        <!-- Kaza Anında Ekrana Sıçrayan Yeşil Sümük Efekti -->
+        <div id="slime-splatter"></div>
+
+        <!-- Oyun İçi HUD -->
+        <div id="hud-overlay">
+            <!-- Sol: Canlı Sıralama -->
+            <div id="leaderboard-box" class="dos-box">
+                <div style="color:#55ffff; font-size:14px; margin-bottom:4px; border-bottom:1px solid #55ffff;">CANLI DURUM</div>
+                <div id="leaderboard-list"></div>
+            </div>
+
+            <!-- Sağ: 1 Dakikalık Geri Sayım -->
+            <div id="timer-box" class="dos-box">
+                <div id="timer-label">KALAN SÜRE</div>
+                <div id="timer-value">01:00</div>
+                <div id="distance-info" style="font-size:13px; color:#55ff55; margin-top:2px;">FİNİŞE: 100%</div>
+            </div>
+        </div>
+
+        <!-- Alt Canlı Anlatım Bandı -->
+        <div id="event-banner">YARIŞ BAŞLADI! LEĞENLER YOKUŞ AŞAĞI KAYIYOR!</div>
+
+        <!-- Başlangıç Ekranı -->
+        <div id="start-screen" class="modal-screen">
+            <div class="dos-window">
+                <div style="color:#55ff55; font-size:16px; margin-bottom:6px;">MS-DOS 6.22 - SOUNDBLASTER 16 UYUMLU</div>
+                <h1 class="game-title">LEĞEN YARIŞI 3D</h1>
+                <div class="subtitle">Sonsuz Yeşilliklerde Çılgın 1 Dakikalık Kayış!</div>
+
+                <div class="racers-grid">
+                    <div class="racer-card">
+                        <div class="basin-icon" style="background:#ff3333;"></div>
+                        <strong style="color:#ff5555; font-family:'Press Start 2P'; font-size:11px;">YAĞIZ</strong>
+                        <span style="font-size:15px; color:#ccc; margin-top:4px;">Kırmızı Leğen</span>
+                    </div>
+                    <div class="racer-card">
+                        <div class="basin-icon" style="background:#3388ff;"></div>
+                        <strong style="color:#55ffff; font-family:'Press Start 2P'; font-size:11px;">ÖMER</strong>
+                        <span style="font-size:15px; color:#ccc; margin-top:4px;">Mavi Leğen</span>
+                    </div>
+                    <div class="racer-card">
+                        <div class="basin-icon" style="background:#ffdd22;"></div>
+                        <strong style="color:#ffff55; font-family:'Press Start 2P'; font-size:11px;">RIZA</strong>
+                        <span style="font-size:15px; color:#ccc; margin-top:4px;">Sarı Leğen</span>
+                    </div>
+                    <div class="racer-card">
+                        <div class="basin-icon" style="background:#cc44ff;"></div>
+                        <strong style="color:#ff55ff; font-family:'Press Start 2P'; font-size:11px;">EFE</strong>
+                        <span style="font-size:15px; color:#ccc; margin-top:4px;">Mor Leğen</span>
+                    </div>
+                </div>
+
+                <div style="background:#000044; border:1px solid #55ffff; padding:10px; font-size:17px; line-height:1.35; margin-bottom:14px; color:#eee;">
+                    • Tam <strong>60 saniye</strong> boyunca sonsuz yeşilliklerden aşağı kayarlar.<br>
+                    • Bazen hızlanır, bazen yavaşlarlar. Önlerine <strong>kaya ve kütük</strong> çıkar!<br>
+                    • Engele çarpan <strong>SÜMÜK SAÇARAK</strong> ezilir ve elenir! Finişe ulaşan kazanır!
+                </div>
+
+                <button id="btn-start" class="dos-btn">
+                    <span>▶ OYUNU BAŞLAT</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bitiş / Kazanan Ekranı -->
+        <div id="end-screen" class="modal-screen" style="display:none;">
+            <div class="dos-window">
+                <div style="color:#55ffff; font-size:16px;">60 SANİYE DOLDU - YARIŞ TAMAMLANDI!</div>
+                
+                <!-- Retro Piksel Altın Kupa SVG -->
+                <div id="trophy-display" class="trophy-container">
+                    <svg width="110" height="110" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                        <!-- Kupa Kulpları -->
+                        <rect x="2" y="3" width="2" height="4" fill="#d4af37"/>
+                        <rect x="12" y="3" width="2" height="4" fill="#d4af37"/>
+                        <rect x="1" y="4" width="1" height="2" fill="#ffd700"/>
+                        <rect x="14" y="4" width="1" height="2" fill="#ffd700"/>
+                        <!-- Kupa Gövdesi -->
+                        <rect x="4" y="2" width="8" height="6" fill="#ffd700"/>
+                        <rect x="5" y="3" width="2" height="4" fill="#ffffaa"/>
+                        <rect x="5" y="8" width="6" height="2" fill="#daa520"/>
+                        <!-- Kupa Sapı -->
+                        <rect x="7" y="10" width="2" height="3" fill="#ffd700"/>
+                        <!-- Kupa Kaidesi -->
+                        <rect x="5" y="13" width="6" height="1" fill="#b8860b"/>
+                        <rect x="4" y="14" width="8" height="2" fill="#8b4513"/>
+                        <rect x="6" y="14" width="4" height="1" fill="#ffff55"/>
+                    </svg>
+                </div>
+
+                <h2 id="winner-title" class="game-title" style="margin-bottom:6px;">ŞAMPİYON: YAĞIZ!</h2>
+                <div id="winner-subtitle" class="subtitle" style="margin-bottom:14px;">Finiş çizgisini birinci geçti!</div>
+
+                <!-- Yarış Sonuç Özeti -->
+                <div id="final-standings" style="background:#000044; border:2px solid #aaaaaa; padding:10px; margin-bottom:16px; text-align:left; font-size:17px;">
+                </div>
+
+                <button id="btn-restart" class="dos-btn">
+                    <span>↻ YENİDEN BAŞLAT</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- CRT Tarama Çizgileri -->
+        <div id="crt-layer" class="crt-overlay"></div>
+    </div>
+
+    <!-- Alt DOS Kontrol Paneli -->
+    <div id="dos-footer">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btn-camera" class="dos-btn-small">KAMERA: TAKİP</button>
+            <button id="btn-crt" class="dos-btn-small">CRT EFEKT: AÇIK</button>
+            <button id="btn-sound" class="dos-btn-small">SES: AÇIK</button>
+        </div>
+        <div style="font-size:15px; color:#aaaaaa;">
+            [İPUCU: Yarış sırasında tezahürat için ekrana tıklayabilirsin!]
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * LEGEN_YARISI.EXE
+ * 1994 Retro DOS 3D Leğen Kayma Yarışı Simülasyonu
+ * Three.js + Web Audio API Synthesizer
+ */
+
+// ==========================================
+// 1. RETRO DOS SES MOTORU (Web Audio API)
+// ==========================================
+class RetroSoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.slideGain = null;
+        this.slideOsc = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled && this.slideGain) {
+            this.slideGain.gain.setValueAtTime(0, this.ctx.currentTime);
+        }
+        return this.enabled;
+    }
+
+    // Yarış başlangıç bip sesleri
+    playStartFanfare() {
+        if (!this.enabled) return;
+        this.init();
+        const notes = [261.63, 329.63, 392.00, 523.25];
+        notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime + i * 0.1);
+            gain.gain.setValueAtTime(0.08, this.ctx.currentTime + i * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.1 + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(this.ctx.currentTime + i * 0.1);
+            osc.stop(this.ctx.currentTime + i * 0.1 + 0.2);
+        });
+    }
+
+    // Hızlanma (Turbo) sesi
+    playBoost() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.25);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+    }
+
+    // Komik çarpma ve sümük ezilme sesi
+    playSlimeCrash() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // 1. Tok çarpma (Düşük kare dalga)
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'square';
+        osc1.frequency.setValueAtTime(140, now);
+        osc1.frequency.exponentialRampToValueAtTime(35, now + 0.35);
+        gain1.gain.setValueAtTime(0.16, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.37);
+
+        // 2. Komik sümük vıcık efekti (Frekans modülasyonlu testere)
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(420, now + 0.05);
+        osc2.frequency.linearRampToValueAtTime(190, now + 0.18);
+        osc2.frequency.linearRampToValueAtTime(340, now + 0.28);
+        osc2.frequency.exponentialRampToValueAtTime(90, now + 0.55);
+        gain2.gain.setValueAtTime(0.12, now + 0.05);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now + 0.05);
+        osc2.stop(now + 0.57);
+    }
+
+    // Son 5 saniye tik-tak uyarısı
+    playTick(urgent = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(urgent ? 880 : 440, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    // Şampiyonluk kupa müziği
+    playVictoryMelody() {
+        if (!this.enabled || !this.ctx) return;
+        const melody = [
+            { f: 392.00, d: 0.14, t: 0.00 }, // G4
+            { f: 523.25, d: 0.14, t: 0.15 }, // C5
+            { f: 659.25, d: 0.14, t: 0.30 }, // E5
+            { f: 783.99, d: 0.28, t: 0.45 }, // G5
+            { f: 659.25, d: 0.14, t: 0.78 }, // E5
+            { f: 1046.50, d: 0.55, t: 0.94 } // C6
+        ];
+        const now = this.ctx.currentTime;
+        melody.forEach(n => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(n.f, now + n.t);
+            gain.gain.setValueAtTime(0.11, now + n.t);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + n.t);
+            osc.stop(now + n.t + n.d + 0.02);
+        });
+    }
+}
+
+const sound = new RetroSoundEngine();
+
+// ==========================================
+// 2. OYUN SABİTLERİ VE YARIŞMACI VERİLERİ
+// ==========================================
+const RACE_DURATION = 60.0; // Tam 60 saniye (1 dakika)
+const TRACK_WIDTH = 22;     // Çayır pist genişliği
+const SLOPE_ANGLE = 0.22;   // Yokuş aşağı eğim açısı
+
+const RACER_CONFIGS = [
+    { id: 'yagiz', name: 'YAĞIZ', basinColor: 0xff2a2a, shirtColor: 0xffffff, hatColor: 0xffcc00, textColor: '#ff5555', laneX: -6.5 },
+    { id: 'omer',  name: 'ÖMER',  basinColor: 0x2277ff, shirtColor: 0x55ffff, hatColor: 0xff5555, textColor: '#55ffff', laneX: -2.2 },
+    { id: 'riza',  name: 'RIZA',  basinColor: 0xffdd11, shirtColor: 0x55ff55, hatColor: 0x2244ff, textColor: '#ffff55', laneX:  2.2 },
+    { id: 'efe',   name: 'EFE',   basinColor: 0xbb33ff, shirtColor: 0xff88ff, hatColor: 0x55ff55, textColor: '#ff55ff', laneX:  6.5 }
+];
+
+// Oyun Durumu
+let gameState = 'START'; // START, RACING, FINISHED
+let timeRemaining = RACE_DURATION;
+let cameraMode = 0; // 0: Lider Takip, 1: Geniş Helikopter Açısı, 2: Alçak Aksiyon
+const CAMERA_MODES = ['TAKİP', 'GENİŞ', 'AKSİYON'];
+
+// Three.js Nesneleri
+let scene, camera, renderer;
+let racers = [];
+let obstacles = [];
+let slimeParticles = [];
+let grassStripes = [];
+let trees = [];
+let finishLineGroup = null;
+let finishLineSpawned = false;
+let finishZ = -99999;
+
+// DOM Elemanları
+const canvas = document.getElementById('game-canvas');
+const labelsLayer = document.getElementById('labels-layer');
+const hudOverlay = document.getElementById('hud-overlay');
+const timerValueEl = document.getElementById('timer-value');
+const distanceInfoEl = document.getElementById('distance-info');
+const leaderboardListEl = document.getElementById('leaderboard-list');
+const eventBannerEl = document.getElementById('event-banner');
+const startScreenEl = document.getElementById('start-screen');
+const endScreenEl = document.getElementById('end-screen');
+const slimeSplatterEl = document.getElementById('slime-splatter');
+
+// ==========================================
+// 3. PROSEDÜREL PİKSEL DOKULAR (DOS ESTETİĞİ)
+// ==========================================
+function createPixelGrassTexture() {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 64;
+    texCanvas.height = 64;
+    const ctx = texCanvas.getContext('2d');
+
+    // Ana yeşil taban
+    ctx.fillStyle = '#2d8a2d';
+    ctx.fillRect(0, 0, 64, 64);
+
+    // Retro DOS dither (pikselli çimen tonları)
+    const shades = ['#38a838', '#226e22', '#4cc44c', '#1e5c1e'];
+    for (let y = 0; y < 64; y += 2) {
+        for (let x = 0; x < 64; x += 2) {
+            if ((x + y) % 4 === 0) {
+                ctx.fillStyle = shades[(x * 7 + y * 13) % shades.length];
+                ctx.fillRect(x, y, 2, 2);
+            }
+        }
+    }
+    // Küçük sarı/beyaz kır çiçekleri
+    ctx.fillStyle = '#ffff55';
+    ctx.fillRect(12, 18, 2, 2);
+    ctx.fillRect(48, 42, 2, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(30, 10, 2, 2);
+    ctx.fillRect(8, 52, 2, 2);
+
+    const texture = new THREE.CanvasTexture(texCanvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.repeat.set(16, 80);
+    return texture;
+}
+
+function createCheckeredTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < 16; y += 4) {
+        for (let x = 0; x < 64; x += 4) {
+            ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#ffffff' : '#111111';
+            ctx.fillRect(x, y, 4, 4);
+        }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    return tex;
+}
+
+// ==========================================
+// 4. 3D SAHNE VE KARAKTER MODELLERİ
+// ==========================================
+function initThreeJS() {
+    scene = new THREE.Scene();
+    // Retro DOS gökyüzü mavisi ve ufuk sisi
+    scene.background = new THREE.Color(0x55aaff);
+    scene.fog = new THREE.Fog(0x55aaff, 45, 135);
+
+    camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+
+    // Düşük çözünürlüklü piksel hissi için antialias kapalı
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    resizeRenderer();
+
+    // Işıklandırma (Parlak retro güneş ışığı)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffee, 0.75);
+    dirLight.position.set(25, 50, 20);
+    scene.add(dirLight);
+
+    // Sonsuz Yeşillik Zemini
+    const grassTex = createPixelGrassTexture();
+    const groundGeo = new THREE.PlaneGeometry(160, 400);
+    const groundMat = new THREE.MeshLambertMaterial({ map: grassTex });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = 0;
+    groundMesh.position.z = -120;
+    scene.add(groundMesh);
+    window.groundTexture = grassTex;
+
+    // Kenar Çayır Sınır Şeritleri & Pikselli Ağaçlar
+    for (let i = 0; i < 48; i++) {
+        const zPos = 20 - i * 4.5;
+        createSceneryTree(-TRACK_WIDTH / 2 - 3 - Math.random() * 14, zPos);
+        createSceneryTree(TRACK_WIDTH / 2 + 3 + Math.random() * 14, zPos);
+    }
+
+    // Uzak Dağlar (DOS Arka Plan Dekoru)
+    createRetroMountains();
+
+    window.addEventListener('resize', resizeRenderer);
+}
+
+function resizeRenderer() {
+    const viewport = document.getElementById('game-viewport');
+    const w = viewport.clientWidth;
+    const h = viewport.clientHeight;
+    if (w > 0 && h > 0 && renderer) {
+        // Retro DOS piksel ölçeği (yaklaşık 480x360 iç çözünürlük)
+        const scale = Math.max(1, Math.floor(w / 460));
+        renderer.setSize(Math.floor(w / scale), Math.floor(h / scale), false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+}
+
+function createSceneryTree(x, z) {
+    const treeGroup = new THREE.Group();
+    // Gövde
+    const trunkGeo = new THREE.BoxGeometry(0.9, 2.2, 0.9);
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e19 });
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 1.1;
+    treeGroup.add(trunk);
+
+    // Yapraklar (Katmanlı blok piramit - DOS 3D tarzı)
+    const leafColors = [0x1b661b, 0x268526, 0x33a333];
+    for (let layer = 0; layer < 3; layer++) {
+        const size = 3.2 - layer * 0.85;
+        const leafGeo = new THREE.BoxGeometry(size, 1.5, size);
+        const leafMat = new THREE.MeshLambertMaterial({ color: leafColors[layer] });
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.position.y = 2.6 + layer * 1.25;
+        treeGroup.add(leaf);
+    }
+
+    treeGroup.position.set(x, 0, z);
+    scene.add(treeGroup);
+    trees.push(treeGroup);
+}
+
+function createRetroMountains() {
+    const mountainColors = [0x2a6e4a, 0x1f5438, 0x38825b];
+    for (let i = -4; i <= 4; i++) {
+        const h = 18 + Math.abs(i * 3) + (i % 2) * 6;
+        const geo = new THREE.ConeGeometry(22, h, 4);
+        const mat = new THREE.MeshLambertMaterial({ color: mountainColors[Math.abs(i) % 3] });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(i * 24, h / 2 - 1, -135);
+        scene.add(m);
+    }
+}
+
+// ==========================================
+// 5. LEĞENLİ YARIŞMACI OLUŞTURMA
+// ==========================================
+function createRacerMesh(cfg) {
+    const group = new THREE.Group();
+
+    // 1. Plastik Leğen (Konik silindir + kenar çerçevesi)
+    const basinGeo = new THREE.CylinderGeometry(1.15, 0.82, 0.55, 12);
+    const basinMat = new THREE.MeshLambertMaterial({ color: cfg.basinColor });
+    const basin = new THREE.Mesh(basinGeo, basinMat);
+    basin.position.y = 0.28;
+    group.add(basin);
+
+    // Leğen Üst Kenar Halkası
+    const rimGeo = new THREE.TorusGeometry(1.12, 0.09, 6, 12);
+    const rimMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.55;
+    group.add(rim);
+
+    // 2. Karakter Gövdesi (Leğenin içinde oturan çocuk)
+    const bodyGroup = new THREE.Group();
+
+    // Gövde / Tişört
+    const torsoGeo = new THREE.BoxGeometry(0.85, 0.9, 0.65);
+    const torsoMat = new THREE.MeshLambertMaterial({ color: cfg.shirtColor });
+    const torso = new THREE.Mesh(torsoGeo, torsoMat);
+    torso.position.y = 0.85;
+    bodyGroup.add(torso);
+
+    // Kafa
+    const headGeo = new THREE.BoxGeometry(0.72, 0.72, 0.72);
+    const headMat = new THREE.MeshLambertMaterial({ color: 0xffcc99 });
+    const head = new THREE.Mesh(headGeo, headMat);
+    head.position.y = 1.65;
+    bodyGroup.add(head);
+
+    // Şapka
+    const hatGeo = new THREE.BoxGeometry(0.78, 0.25, 0.82);
+    const hatMat = new THREE.MeshLambertMaterial({ color: cfg.hatColor });
+    const hat = new THREE.Mesh(hatGeo, hatMat);
+    hat.position.y = 2.05;
+    bodyGroup.add(hat);
+
+    // Havaya Kalkmış Kollar (Heyecanlı kayış pozu)
+    const armGeo = new THREE.BoxGeometry(0.24, 0.75, 0.24);
+    const armMat = new THREE.MeshLambertMaterial({ color: 0xffcc99 });
+    const leftArm = new THREE.Mesh(armGeo, armMat);
+    leftArm.position.set(-0.58, 1.25, -0.1);
+    leftArm.rotation.z = 0.45;
+    leftArm.rotation.x = -0.4;
+    bodyGroup.add(leftArm);
+
+    const rightArm = new THREE.Mesh(armGeo, armMat);
+    rightArm.position.set(0.58, 1.25, -0.1);
+    rightArm.rotation.z = -0.45;
+    rightArm.rotation.x = -0.4;
+    bodyGroup.add(rightArm);
+
+    group.add(bodyGroup);
+
+    // 3. Ezilme / Sümük Birikintisi Meshi (Başlangıçta gizli)
+    const splatGroup = new THREE.Group();
+    const splatGeo = new THREE.CylinderGeometry(1.8, 2.1, 0.14, 10);
+    const splatMat = new THREE.MeshLambertMaterial({ color: 0x66ff00 });
+    const splatBase = new THREE.Mesh(splatGeo, splatMat);
+    splatBase.position.y = 0.08;
+    splatGroup.add(splatBase);
+
+    // Sümük baloncukları
+    for (let b = 0; b < 5; b++) {
+        const bubGeo = new THREE.BoxGeometry(0.45, 0.3, 0.45);
+        const bubMat = new THREE.MeshLambertMaterial({ color: b % 2 === 0 ? 0x99ff33 : 0x33cc00 });
+        const bub = new THREE.Mesh(bubGeo, bubMat);
+        bub.position.set((Math.random() - 0.5) * 2.2, 0.2, (Math.random() - 0.5) * 2.2);
+        splatGroup.add(bub);
+    }
+    splatGroup.visible = false;
+    group.add(splatGroup);
+
+    return { group, bodyGroup, basin, splatGroup };
+}
+
+// ==========================================
+// 6. ENGEL VE SÜMÜK PARTİKÜL SİSTEMİ
+// ==========================================
+function spawnObstacle(zPos) {
+    const types = ['ROCK', 'LOG', 'STUMP'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const xPos = (Math.random() - 0.5) * (TRACK_WIDTH - 4.5);
+
+    const obsGroup = new THREE.Group();
+
+    if (type === 'ROCK') {
+        // Sivri Gri Kaya
+        const geo = new THREE.DodecahedronGeometry(1.15, 0);
+        const mat = new THREE.MeshLambertMaterial({ color: 0x777780 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 0.85;
+        mesh.rotation.set(Math.random(), Math.random(), 0);
+        obsGroup.add(mesh);
+    } else if (type === 'LOG') {
+        // Yatık Ağaç Kütüğü
+        const geo = new THREE.CylinderGeometry(0.55, 0.55, 2.8, 8);
+        const mat = new THREE.MeshLambertMaterial({ color: 0x5c3317 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.y = 0.55;
+        obsGroup.add(mesh);
+    } else {
+        // Kesik Ağaç Kökü
+        const geo = new THREE.CylinderGeometry(0.75, 0.95, 1.2, 8);
+        const mat = new THREE.MeshLambertMaterial({ color: 0x6e3f1d });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 0.6;
+        obsGroup.add(mesh);
+    }
+
+    obsGroup.position.set(xPos, 0, zPos);
+    scene.add(obsGroup);
+
+    obstacles.push({
+        mesh: obsGroup,
+        x: xPos,
+        z: zPos,
+        radius: type === 'LOG' ? 1.55 : 1.25,
+        type: type
+    });
+}
+
+// Etraflara yeşil komik sümük parçaları saçma
+function spawnSlimeExplosion(x, y, z) {
+    const colors = [0x66ff00, 0x99ff33, 0x33cc00, 0xccff00];
+    for (let i = 0; i < 36; i++) {
+        const size = 0.22 + Math.random() * 0.35;
+        const geo = new THREE.BoxGeometry(size, size, size);
+        const mat = new THREE.MeshLambertMaterial({
+            color: colors[Math.floor(Math.random() * colors.length)]
+        });
+        const p = new THREE.Mesh(geo, mat);
+        p.position.set(x, y + 0.8, z);
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 9;
+        const vy = 4 + Math.random() * 8;
+
+        scene.add(p);
+        slimeParticles.push({
+            mesh: p,
+            vx: Math.cos(angle) * speed,
+            vy: vy,
+            vz: Math.sin(angle) * speed,
+            life: 2.5 + Math.random() * 1.5
+        });
+    }
+
+    // Ekranda da kısa süreli sümük sıçraması göster
+    slimeSplatterEl.style.opacity = '1';
+    setTimeout(() => {
+        slimeSplatterEl.style.opacity = '0';
+    }, 650);
+}
+
+// Finiş Çizgisi Oluşturma (Son saniyelerde görünür)
+function createFinishLine(zPos) {
+    const group = new THREE.Group();
+
+    // Yerde damalı çizgi
+    const tex = createCheckeredTexture();
+    tex.repeat.set(6, 1);
+    const stripGeo = new THREE.PlaneGeometry(TRACK_WIDTH + 2, 3.2);
+    const stripMat = new THREE.MeshBasicMaterial({ map: tex });
+    const strip = new THREE.Mesh(stripGeo, stripMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.y = 0.05;
+    group.add(strip);
+
+    // Sağ ve Sol Direkler
+    const poleGeo = new THREE.BoxGeometry(0.6, 6.5, 0.6);
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0xff3333 });
+    const leftPole = new THREE.Mesh(poleGeo, poleMat);
+    leftPole.position.set(-TRACK_WIDTH / 2 - 0.5, 3.25, 0);
+    group.add(leftPole);
+
+    const rightPole = new THREE.Mesh(poleGeo, poleMat);
+    rightPole.position.set(TRACK_WIDTH / 2 + 0.5, 3.25, 0);
+    group.add(rightPole);
+
+    // Üst Finiş Takı (Pankart)
+    const bannerGeo = new THREE.BoxGeometry(TRACK_WIDTH + 1.6, 1.5, 0.4);
+    const bannerMat = new THREE.MeshBasicMaterial({ map: tex });
+    const banner = new THREE.Mesh(bannerGeo, bannerMat);
+    banner.position.set(0, 6.0, 0);
+    group.add(banner);
+
+    group.position.set(0, 0, zPos);
+    scene.add(group);
+    return group;
+}
+
+// ==========================================
+// 7. YARIŞ BAŞLATMA VE SIFIRLAMA
+// ==========================================
+function resetAndStartRace() {
+    sound.init();
+    sound.playStartFanfare();
+
+    // Eski nesneleri temizle
+    racers.forEach(r => {
+        scene.remove(r.meshGroup);
+        if (r.labelEl) r.labelEl.remove();
+    });
+    obstacles.forEach(o => scene.remove(o.mesh));
+    slimeParticles.forEach(p => scene.remove(p.mesh));
+    if (finishLineGroup) {
+        scene.remove(finishLineGroup);
+        finishLineGroup = null;
+    }
+
+    racers = [];
+    obstacles = [];
+    slimeParticles = [];
+    finishLineSpawned = false;
+    timeRemaining = RACE_DURATION;
+    gameState = 'RACING';
+
+    // Yarışmacıları oluştur
+    RACER_CONFIGS.forEach((cfg, idx) => {
+        const built = createRacerMesh(cfg);
+        built.group.position.set(cfg.laneX, 0, 0);
+        scene.add(built.group);
+
+        // 2D İsim Etiketi
+        const labelEl = document.createElement('div');
+        labelEl.className = 'racer-tag';
+        labelEl.style.color = cfg.textColor;
+        labelEl.style.borderColor = cfg.textColor;
+        labelEl.innerHTML = `${cfg.name}<span class="racer-status">KAYIYOR</span>`;
+        labelsLayer.appendChild(labelEl);
+
+        racers.push({
+            ...cfg,
+            meshGroup: built.group,
+            bodyGroup: built.bodyGroup,
+            basinMesh: built.basin,
+            splatGroup: built.splatGroup,
+            labelEl: labelEl,
+            x: cfg.laneX,
+            z: 0, // Relatif Z (negatif değer daha ileride demek)
+            distance: 0, // Toplam kat edilen mesafe (metre)
+            baseSpeed: 24 + Math.random() * 2,
+            currentSpeed: 24,
+            targetSpeed: 25,
+            stateTimer: 1.5 + idx * 0.6,
+            status: 'NORMAL', // NORMAL, BOOST, SLOW, CRASHED, FINISHED
+            wobblePhase: Math.random() * Math.PI * 2,
+            finishTime: null
+        });
+    });
+
+    // İleride başlangıç engelleri oluştur
+    for (let z = -35; z > -130; z -= 24) {
+        spawnObstacle(z);
+    }
+
+    // Arayüzleri güncelle
+    startScreenEl.style.display = 'none';
+    endScreenEl.style.display = 'none';
+    hudOverlay.style.display = 'flex';
+    eventBannerEl.style.display = 'block';
+    showEventBanner('YARIŞ BAŞLADI! 4 KAFADAR LEĞENLERLE KAYIYOR!');
+}
+
+function showEventBanner(text, color = '#55ff55') {
+    eventBannerEl.textContent = text;
+    eventBannerEl.style.color = color;
+    eventBannerEl.style.borderColor = color;
+}
+
+// ==========================================
+// 8. YARIŞ YAPAY ZEKASI VE FİZİK GÜNCELLEMESİ
+// ==========================================
+let obstacleSpawnAccum = 0;
+let lastWholeSecond = 60;
+
+function updateRace(dt) {
+    if (gameState !== 'RACING') return;
+
+    // 1. Süreyi azalt
+    timeRemaining -= dt;
+    if (timeRemaining < 0) timeRemaining = 0;
+
+    // Sayaç gösterimi
+    const secs = Math.ceil(timeRemaining);
+    const minsPart = Math.floor(secs / 60).toString().padStart(2, '0');
+    const secsPart = (secs % 60).toString().padStart(2, '0');
+    timerValueEl.textContent = `${minsPart}:${secsPart}`;
+
+    if (secs <= 10) {
+        timerValueEl.classList.add('urgent');
+        if (secs !== lastWholeSecond && secs > 0) {
+            sound.playTick(secs <= 5);
+        }
+    } else {
+        timerValueEl.classList.remove('urgent');
+    }
+    lastWholeSecond = secs;
+
+    const progressPct = Math.max(0, Math.round((timeRemaining / RACE_DURATION) * 100));
+    distanceInfoEl.textContent = `FİNİŞE: %${progressPct}`;
+
+    // 2. Lideri bul (Kamera ve dünya kaydırma referansı)
+    const activeRacers = racers.filter(r => r.status !== 'CRASHED');
+    let referenceSpeed = 24;
+    let leaderZ = 0;
+
+    if (activeRacers.length > 0) {
+        activeRacers.sort((a, b) => a.z - b.z); // En küçük Z en önde
+        leaderZ = activeRacers[0].z;
+        referenceSpeed = activeRacers[0].currentSpeed;
+    } else {
+        // Herkes kaza yaptıysa kamerayı yavaşlat
+        referenceSpeed = 4;
+    }
+
+    // 3. Zemin dokusunu ve kenar ağaçlarını hareket ettir (Sonsuz yeşillik illüzyonu)
+    if (window.groundTexture) {
+        window.groundTexture.offset.y -= referenceSpeed * dt * 0.18;
+    }
+
+    trees.forEach(tree => {
+        tree.position.z += referenceSpeed * dt;
+        if (tree.position.z > 22) {
+            tree.position.z -= 48 * 4.5;
+        }
+    });
+
+    // 4. Engelleri hareket ettir ve yenilerini üret
+    if (timeRemaining > 4.5) {
+        obstacleSpawnAccum += referenceSpeed * dt;
+        // Dengeli engel sıklığı: Heyecanlı ama herkesi hemen yok etmeyecek kadar
+        if (obstacleSpawnAccum > 26) {
+            obstacleSpawnAccum = 0;
+            spawnObstacle(-125);
+        }
+    }
+
+    // Son 4 saniyede Finiş Çizgisini sahneye sok
+    if (timeRemaining <= 4.0 && !finishLineSpawned) {
+        finishLineSpawned = true;
+        finishZ = leaderZ - (referenceSpeed * timeRemaining) - 6;
+        finishLineGroup = createFinishLine(finishZ);
+        showEventBanner('FİNİŞ ÇİZGİSİ GÖRÜNDÜ! SON HAMLELER!', '#ffff55');
+    }
+
+    if (finishLineGroup) {
+        finishZ += referenceSpeed * dt;
+        finishLineGroup.position.z = finishZ;
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.z += referenceSpeed * dt;
+        obs.mesh.position.z = obs.z;
+
+        if (obs.z > 25) {
+            scene.remove(obs.mesh);
+            obstacles.splice(i, 1);
+        }
+    }
+
+    // 5. Yarışmacıları Güncelle
+    const aliveCount = racers.filter(r => r.status !== 'CRASHED').length;
+
+    racers.forEach(r => {
+        if (r.status === 'CRASHED') {
+            // Ezilen karakter geride kalır (sahne akışıyla arkaya doğru kayar)
+            r.z += referenceSpeed * dt;
+            r.meshGroup.position.z = r.z;
+            return;
+        }
+
+        // Hız ve durum değişimi (Bazen hızlanır, bazen yavaşlar)
+        r.stateTimer -= dt;
+        if (r.stateTimer <= 0) {
+            const roll = Math.random();
+            if (roll < 0.34) {
+                r.status = 'BOOST';
+                r.targetSpeed = 31 + Math.random() * 4;
+                r.stateTimer = 1.8 + Math.random() * 1.4;
+                if (Math.random() < 0.45) {
+                    showEventBanner(`${r.name} LEĞENİ YAĞLADI! HIZLANDI!`, '#55ffff');
+                    sound.playBoost();
+                }
+            } else if (roll < 0.64) {
+                r.status = 'SLOW';
+                r.targetSpeed = 17 + Math.random() * 3;
+                r.stateTimer = 1.6 + Math.random() * 1.2;
+            } else {
+                r.status = 'NORMAL';
+                r.targetSpeed = 23 + Math.random() * 4;
+                r.stateTimer = 2.0 + Math.random() * 1.5;
+            }
+        }
+
+        // Yumuşak hız geçişi
+        r.currentSpeed += (r.targetSpeed - r.currentSpeed) * dt * 2.5;
+        r.distance += r.currentSpeed * dt;
+
+        // Lider hızına göre göreceli Z konumu (Ekrandan çok kopmamaları için lastik bant dengesi)
+        const relDelta = (referenceSpeed - r.currentSpeed) * dt;
+        r.z += relDelta;
+        r.z = THREE.MathUtils.clamp(r.z, -28, 12);
+
+        // Engellerden kaçma yapay zekası + sağa sola yalpalama
+        r.wobblePhase += dt * (r.status === 'BOOST' ? 9 : 5);
+        let steerForce = Math.sin(r.wobblePhase) * 1.8;
+
+        // Önündeki en yakın engele bak
+        for (const obs of obstacles) {
+            const dz = r.z - obs.z; // pozitifse engel önde
+            const dx = r.x - obs.x;
+            if (dz > 1.5 && dz < 22 && Math.abs(dx) < 3.2) {
+                // Engeli gördü, kaçmaya çalışıyor (Bazı durumlarda geç kalıp çarpabilir!)
+                const dodgeDir = dx >= 0 ? 1 : -1;
+                const reflexSkill = 5.5; // Dengeli refleks
+                steerForce += dodgeDir * reflexSkill;
+            }
+        }
+
+        r.x += steerForce * dt;
+        r.x = THREE.MathUtils.clamp(r.x, -TRACK_WIDTH / 2 + 1.4, TRACK_WIDTH / 2 - 1.4);
+
+        // 3D Pozisyon ve Leğen Sallanma Animasyonu
+        r.meshGroup.position.set(r.x, 0, r.z);
+        r.meshGroup.rotation.z = -steerForce * 0.04;
+        r.meshGroup.rotation.y = Math.sin(r.wobblePhase * 0.7) * 0.14;
+        r.bodyGroup.position.y = Math.abs(Math.sin(r.wobblePhase * 1.5)) * 0.08;
+
+        // Engel Çarpışma Kontrolü (En az 1 yarışmacı hayatta kalsın diye son kişi korunabilir veya şans tanınır)
+        if (timeRemaining > 3.5) {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                const dist = Math.hypot(r.x - obs.x, r.z - obs.z);
+                if (dist < obs.radius + 0.65) {
+                    // Engele çarptı! Sümük saçarak ezilme!
+                    crashRacer(r, obs);
+                    scene.remove(obs.mesh);
+                    obstacles.splice(i, 1);
+                    break;
+                }
+            }
+        }
+    });
+
+    // 6. Sümük Partiküllerini Güncelle
+    for (let i = slimeParticles.length - 1; i >= 0; i--) {
+        const p = slimeParticles[i];
+        p.vy -= 22 * dt; // Yerçekimi
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += (p.vz + referenceSpeed) * dt;
+        p.mesh.rotation.x += 5 * dt;
+        p.mesh.rotation.y += 5 * dt;
+
+        if (p.mesh.position.y < 0.12) {
+            p.mesh.position.y = 0.12;
+            p.vx *= 0.4;
+            p.vz = 0;
+        }
+
+        p.life -= dt;
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            slimeParticles.splice(i, 1);
+        }
+    }
+
+    // 7. Süre Bittiğinde Yarışı Sonlandır
+    if (timeRemaining <= 0) {
+        finishRace();
+    }
+}
+
+function crashRacer(racer, obstacle) {
+    racer.status = 'CRASHED';
+    racer.currentSpeed = 0;
+
+    // Görsel ezilme dönüşümü: Karakter ve leğen yamyassı olur, yeşil sümük birikintisi çıkar
+    racer.bodyGroup.scale.set(1.5, 0.12, 1.5);
+    racer.bodyGroup.position.y = 0.1;
+    racer.basinMesh.scale.set(1.35, 0.25, 1.35);
+    racer.splatGroup.visible = true;
+
+    // Etrafa sümük partikülleri saç
+    spawnSlimeExplosion(racer.x, 0, racer.z);
+    sound.playSlimeCrash();
+
+    const obsName = obstacle.type === 'ROCK' ? 'KAYAYA' : (obstacle.type === 'LOG' ? 'KÜTÜĞE' : 'AĞAÇ KÖKÜNE');
+    showEventBanner(`EYVAH! ${racer.name} ${obsName} ÇARPTI VE SÜMÜK SAÇARAK EZİLDİ!`, '#ff5555');
+}
+
+// ==========================================
+// 9. KAMERA, ETİKETLER VE HUD GÜNCELLEMESİ
+// ==========================================
+function updateCameraAndHUD() {
+    // Kamera Açısı
+    const activeRacers = racers.filter(r => r.status !== 'CRASHED');
+    let targetX = 0;
+    let targetZ = -5;
+
+    if (activeRacers.length > 0) {
+        activeRacers.sort((a, b) => a.z - b.z);
+        targetX = activeRacers[0].x * 0.45;
+        targetZ = activeRacers[0].z;
+    }
+
+    if (cameraMode === 0) {
+        // Takip Kamerası
+        camera.position.lerp(new THREE.Vector3(targetX, 7.2, targetZ + 14.5), 0.08);
+        camera.lookAt(targetX * 0.6, 1.2, targetZ - 14);
+    } else if (cameraMode === 1) {
+        // Geniş Helikopter Açısı
+        camera.position.lerp(new THREE.Vector3(0, 14.5, targetZ + 18), 0.08);
+        camera.lookAt(0, 0.5, targetZ - 16);
+    } else {
+        // Alçak Aksiyon Kamerası
+        camera.position.lerp(new THREE.Vector3(targetX, 3.6, targetZ + 9.5), 0.1);
+        camera.lookAt(targetX, 1.4, targetZ - 18);
+    }
+
+    // 3D Karakterlerin Üzerindeki İsim Etiketlerini Konumlandır
+    const viewport = document.getElementById('game-viewport');
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+
+    racers.forEach(r => {
+        if (!r.labelEl) return;
+
+        const pos = new THREE.Vector3(r.x, r.status === 'CRASHED' ? 1.0 : 2.55, r.z);
+        pos.project(camera);
+
+        // Kameranın arkasındaysa gizle
+        if (pos.z > 1) {
+            r.labelEl.style.display = 'none';
+            return;
+        }
+
+        const screenX = (pos.x * 0.5 + 0.5) * vw;
+        const screenY = (-pos.y * 0.5 + 0.5) * vh;
+
+        r.labelEl.style.display = 'block';
+        r.labelEl.style.left = `${screenX}px`;
+        r.labelEl.style.top = `${screenY}px`;
+
+        const statusSpan = r.labelEl.querySelector('.racer-status');
+        if (r.status === 'CRASHED') {
+            statusSpan.textContent = 'EZİLDİ! SÜMÜK!';
+            statusSpan.style.color = '#66ff00';
+        } else if (r.status === 'BOOST') {
+            statusSpan.textContent = '⚡ HIZLANDI!';
+            statusSpan.style.color = '#ffff55';
+        } else if (r.status === 'SLOW') {
+            statusSpan.textContent = '🐢 YAVAŞLADI';
+            statusSpan.style.color = '#aaaaaa';
+        } else {
+            statusSpan.textContent = `${Math.round(r.currentSpeed * 2.5)} km/s`;
+            statusSpan.style.color = '#ffffff';
+        }
+    });
+
+    // Canlı Sıralama Tablosu
+    if (gameState === 'RACING') {
+        const sorted = [...racers].sort((a, b) => {
+            if (a.status === 'CRASHED' && b.status !== 'CRASHED') return 1;
+            if (a.status !== 'CRASHED' && b.status === 'CRASHED') return -1;
+            return b.distance - a.distance;
+        });
+
+        leaderboardListEl.innerHTML = sorted.map((r, idx) => {
+            const stateBadge = r.status === 'CRASHED'
+                ? '<span style="color:#66ff00;">[SÜMÜK OLDU]</span>'
+                : `<span style="color:#ffff55;">${Math.round(r.distance)}m</span>`;
+            return `
+                <div class="lb-row">
+                    <span style="color:${r.textColor}; font-weight:bold;">${idx + 1}. ${r.name}</span>
+                    <span>${stateBadge}</span>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+// ==========================================
+// 10. YARIŞ BİTİŞİ VE KUPA EKRANI
+// ==========================================
+function finishRace() {
+    gameState = 'FINISHED';
+    hudOverlay.style.display = 'none';
+    eventBannerEl.style.display = 'none';
+
+    // Hayatta kalanlar en önde, sonra mesafeye göre sırala
+    const ranked = [...racers].sort((a, b) => {
+        if (a.status !== 'CRASHED' && b.status === 'CRASHED') return -1;
+        if (a.status === 'CRASHED' && b.status !== 'CRASHED') return 1;
+        return b.distance - a.distance;
+    });
+
+    const winner = ranked[0];
+    const winnerTitleEl = document.getElementById('winner-title');
+    const winnerSubEl = document.getElementById('winner-subtitle');
+    const trophyDisplayEl = document.getElementById('trophy-display');
+    const standingsEl = document.getElementById('final-standings');
+
+    if (winner.status !== 'CRASHED') {
+        sound.playVictoryMelody();
+        trophyDisplayEl.style.display = 'block';
+        winnerTitleEl.textContent = `ŞAMPİYON: ${winner.name}!`;
+        winnerTitleEl.style.color = winner.textColor;
+        winnerSubEl.textContent = `Finiş çizgisine başarıyla ulaştı ve Altın Kupa'yı kazandı!`;
+    } else {
+        sound.playSlimeCrash();
+        trophyDisplayEl.style.display = 'none';
+        winnerTitleEl.textContent = `HERKES SÜMÜK OLDU!`;
+        winnerTitleEl.style.color = '#66ff00';
+        winnerSubEl.textContent = `Kimse finişe ulaşamadı! En uzağa giden: ${winner.name}`;
+    }
+
+    standingsEl.innerHTML = ranked.map((r, idx) => {
+        const medal = idx === 0 && r.status !== 'CRASHED' ? '🏆 ' : `${idx + 1}. `;
+        const resultText = r.status === 'CRASHED'
+            ? `<span style="color:#66ff00;">Engele çarpıp sümük oldu (${Math.round(r.distance)}m)</span>`
+            : `<span style="color:#55ff55;">FİNİŞE ULAŞTI! (${Math.round(r.distance)}m)</span>`;
+        return `
+            <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.15);">
+                <strong style="color:${r.textColor};">${medal}${r.name}</strong>
+                <span>${resultText}</span>
+            </div>
+        `;
+    }).join('');
+
+    endScreenEl.style.display = 'flex';
+}
+
+// ==========================================
+// 11. ANA DÖNGÜ VE KULLANICI ETKİLEŞİMLERİ
+// ==========================================
+let lastTime = 0;
+function animateLoop(now) {
+    requestAnimationFrame(animateLoop);
+
+    const dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+
+    if (gameState === 'START') {
+        // Başlangıç ekranı arkasında canlı çayır animasyonu
+        if (window.groundTexture) {
+            window.groundTexture.offset.y -= 10 * dt * 0.18;
+        }
+        trees.forEach(tree => {
+            tree.position.z += 10 * dt;
+            if (tree.position.z > 22) tree.position.z -= 48 * 4.5;
+        });
+        camera.position.set(Math.sin(now * 0.0005) * 4, 8, 16);
+        camera.lookAt(0, 1, -15);
+    } else if (gameState === 'RACING') {
+        updateRace(dt);
+        updateCameraAndHUD();
+    } else if (gameState === 'FINISHED') {
+        updateCameraAndHUD();
+    }
+
+    renderer.render(scene, camera);
+}
+
+// Buton Olayları
+document.getElementById('btn-start').addEventListener('click', resetAndStartRace);
+document.getElementById('btn-restart').addEventListener('click', resetAndStartRace);
+
+document.getElementById('btn-camera').addEventListener('click', (e) => {
+    cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+    e.target.textContent = `KAMERA: ${CAMERA_MODES[cameraMode]}`;
+});
+
+document.getElementById('btn-crt').addEventListener('click', (e) => {
+    const crt = document.getElementById('crt-layer');
+    const isVisible = crt.style.display !== 'none';
+    crt.style.display = isVisible ? 'none' : 'block';
+    e.target.textContent = `CRT EFEKT: ${isVisible ? 'KAPALI' : 'AÇIK'}`;
+});
+
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+    const active = sound.toggle();
+    e.target.textContent = `SES: ${active ? 'AÇIK' : 'KAPALI'}`;
+});
+
+// Ekrana tıklayınca rastgele bir yarışmacıya tezahürat (mini hız artışı)
+canvas.addEventListener('click', () => {
+    if (gameState !== 'RACING') return;
+    const alive = racers.filter(r => r.status !== 'CRASHED');
+    if (alive.length > 0) {
+        const lucky = alive[Math.floor(Math.random() * alive.length)];
+        lucky.status = 'BOOST';
+        lucky.targetSpeed = 34;
+        lucky.stateTimer = 1.6;
+        sound.playBoost();
+        showEventBanner(`TEZAHÜRAT! ${lucky.name} COŞTU VE HIZLANDI!`, '#ffff55');
+    }
+});
+
+// Pencere yüklendiğinde başlat
+window.onload = function () {
+    initThreeJS();
+    lastTime = performance.now();
+    requestAnimationFrame(animateLoop);
+};
+</script>
+</body>
+</html>
