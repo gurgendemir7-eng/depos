@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAAT KULESİ OKÇULARI - MS-DOS v1.99</title>
+    <!-- Retro MS-DOS Piksel Fontları -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --dos-bg: #000084;
+            --dos-panel: #AAAAAA;
+            --dos-border-light: #FFFFFF;
+            --dos-border-dark: #555555;
+            --dos-text: #000000;
+            --dos-highlight: #0000AA;
+            --dos-yellow: #FFFF55;
+            --dos-green: #55FF55;
+            --dos-red: #FF5555;
+            --dos-cyan: #55FFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: #080808;
+            color: #FFFFFF;
+            font-family: 'VT323', monospace;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* CRT Monitör Tarama Çizgileri ve Parlama Efekti */
+        .crt-overlay {
+            pointer-events: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.25) 50%
+            ), linear-gradient(
+                90deg,
+                rgba(255, 0, 0, 0.04),
+                rgba(0, 255, 0, 0.02),
+                rgba(0, 0, 255, 0.04)
+            );
+            background-size: 100% 3px, 6px 100%;
+            z-index: 9999;
+            transition: opacity 0.3s;
+        }
+
+        .crt-disabled {
+            opacity: 0 !important;
+        }
+
+        /* MS-DOS 3D Çerçeve Stilleri */
+        .dos-box {
+            background-color: var(--dos-panel);
+            color: var(--dos-text);
+            border-top: 4px solid var(--dos-border-light);
+            border-left: 4px solid var(--dos-border-light);
+            border-right: 4px solid var(--dos-border-dark);
+            border-bottom: 4px solid var(--dos-border-dark);
+            box-shadow: 6px 6px 0px #000000;
+        }
+
+        .dos-box-blue {
+            background-color: #0000AA;
+            color: #FFFFFF;
+            border: 4px double #55FFFF;
+            box-shadow: 6px 6px 0px #000000;
+        }
+
+        .dos-inset {
+            background-color: #000000;
+            color: #55FF55;
+            border-top: 3px solid var(--dos-border-dark);
+            border-left: 3px solid var(--dos-border-dark);
+            border-right: 3px solid var(--dos-border-light);
+            border-bottom: 3px solid var(--dos-border-light);
+        }
+
+        .dos-btn {
+            background-color: #AAAAAA;
+            color: #000000;
+            font-family: 'Press Start 2P', monospace;
+            border-top: 3px solid #FFFFFF;
+            border-left: 3px solid #FFFFFF;
+            border-right: 3px solid #444444;
+            border-bottom: 3px solid #444444;
+            cursor: pointer;
+            transition: transform 0.05s;
+        }
+
+        .dos-btn:active:not(:disabled) {
+            border-top: 3px solid #444444;
+            border-left: 3px solid #444444;
+            border-right: 3px solid #FFFFFF;
+            border-bottom: 3px solid #FFFFFF;
+            transform: translate(2px, 2px);
+        }
+
+        .dos-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .dos-btn-green {
+            background-color: #00AA00;
+            color: #FFFF55;
+            text-shadow: 2px 2px #000000;
+        }
+
+        .dos-btn-red {
+            background-color: #AA0000;
+            color: #FFFFFF;
+            text-shadow: 2px 2px #000000;
+        }
+
+        .dos-title-bar {
+            background: linear-gradient(90deg, #000084, #1084d0);
+            color: #FFFFFF;
+            font-family: 'Press Start 2P', monospace;
+            padding: 6px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pixel-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .vt-font {
+            font-family: 'VT323', monospace;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Yanıp Sönen Retro İmleç ve Banner Animasyonu */
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        .blink {
+            animation: blink 0.8s infinite;
+        }
+
+        @keyframes pulseBanner {
+            0% { transform: scale(1); background-color: #AA0000; color: #FFFF55; }
+            50% { transform: scale(1.04); background-color: #FFFF55; color: #AA0000; }
+            100% { transform: scale(1); background-color: #AA0000; color: #FFFF55; }
+        }
+        .cheer-banner {
+            animation: pulseBanner 0.5s infinite;
+        }
+
+        /* Input oklarını gizle */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-4">
+
+    <!-- CRT Tarama Çizgileri Katmanı -->
+    <div id="crtOverlay" class="crt-overlay"></div>
+
+    <!-- Üst MS-DOS Sistem Çubuğu -->
+    <header class="w-full max-w-6xl mx-auto mb-2 dos-box">
+        <div class="dos-title-bar text-xs md:text-sm">
+            <div class="flex items-center gap-2">
+                <span class="bg-white text-blue-900 px-1.5 py-0.5 font-bold">C:\></span>
+                <span>OKCULUK.EXE - SAAT KULESİ TURNUVASI</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnCrt" onclick="toggleCRT()" class="dos-btn text-[10px] px-2 py-1" title="CRT Efekti Aç/Kapat">CRT: AÇIK</button>
+                <button id="btnSound" onclick="toggleSound()" class="dos-btn text-[10px] px-2 py-1" title="PC Speaker Sesi Aç/Kapat">SES: AÇIK</button>
+            </div>
+        </div>
+
+        <!-- Oyuncu Skor Tablosu -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 p-2 bg-[#000084] text-white">
+            <!-- Ömer -->
+            <div id="card-0" class="border-2 border-[#55FFFF] bg-[#000055] p-2 flex flex-col justify-between transition-all">
+                <div class="flex justify-between items-center">
+                    <span class="pixel-font text-xs text-[#FF5555]">1. ÖMER</span>
+                    <span id="status-0" class="text-sm px-1 bg-black text-gray-400">BEKLİYOR</span>
+                </div>
+                <div class="flex justify-between items-end mt-1">
+                    <span class="text-lg text-gray-300">PUAN:</span>
+                    <span id="score-0" class="pixel-font text-base md:text-lg text-[#FFFF55]">0</span>
+                </div>
+            </div>
+            <!-- Yağız -->
+            <div id="card-1" class="border-2 border-[#55FFFF] bg-[#000055] p-2 flex flex-col justify-between transition-all">
+                <div class="flex justify-between items-center">
+                    <span class="pixel-font text-xs text-[#55FF55]">2. YAĞIZ</span>
+                    <span id="status-1" class="text-sm px-1 bg-black text-gray-400">BEKLİYOR</span>
+                </div>
+                <div class="flex justify-between items-end mt-1">
+                    <span class="text-lg text-gray-300">PUAN:</span>
+                    <span id="score-1" class="pixel-font text-base md:text-lg text-[#FFFF55]">0</span>
+                </div>
+            </div>
+            <!-- Efe -->
+            <div id="card-2" class="border-2 border-[#55FFFF] bg-[#000055] p-2 flex flex-col justify-between transition-all">
+                <div class="flex justify-between items-center">
+                    <span class="pixel-font text-xs text-[#55FFFF]">3. EFE</span>
+                    <span id="status-2" class="text-sm px-1 bg-black text-gray-400">BEKLİYOR</span>
+                </div>
+                <div class="flex justify-between items-end mt-1">
+                    <span class="text-lg text-gray-300">PUAN:</span>
+                    <span id="score-2" class="pixel-font text-base md:text-lg text-[#FFFF55]">0</span>
+                </div>
+            </div>
+            <!-- Rıza -->
+            <div id="card-3" class="border-2 border-[#55FFFF] bg-[#000055] p-2 flex flex-col justify-between transition-all">
+                <div class="flex justify-between items-center">
+                    <span class="pixel-font text-xs text-[#FFFF55]">4. RIZA</span>
+                    <span id="status-3" class="text-sm px-1 bg-black text-gray-400">BEKLİYOR</span>
+                </div>
+                <div class="flex justify-between items-end mt-1">
+                    <span class="text-lg text-gray-300">PUAN:</span>
+                    <span id="score-3" class="pixel-font text-base md:text-lg text-[#FFFF55]">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana Oyun Alanı -->
+    <main class="w-full max-w-6xl mx-auto flex-1 flex flex-col gap-3">
+        
+        <!-- Görsel Canvas ve Üstü Tezahürat/Soru Katmanı -->
+        <div class="relative w-full h-[360px] sm:h-[420px] md:h-[460px] dos-box overflow-hidden">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Tur Bilgisi Rozeti (Sol Üst) -->
+            <div id="roundBadge" class="hidden absolute top-2 left-2 dos-box-blue px-3 py-1 pixel-font text-xs">
+                TUR: <span id="roundText" class="text-[#FFFF55]">1 / 5</span>
+            </div>
+
+            <!-- Başlangıç Ekranı (MS-DOS Boot / Menü) -->
+            <div id="startScreen" class="absolute inset-0 bg-[#000084]/95 flex flex-col items-center justify-center p-4 text-center z-20">
+                <div class="dos-box-blue p-5 md:p-8 max-w-2xl w-full">
+                    <p class="text-[#55FFFF] text-lg md:text-xl mb-1">MS-DOS v6.22 UYUMLU EĞLENCE SİSTEMİ</p>
+                    <h1 class="pixel-font text-xl sm:text-2xl md:text-3xl text-[#FFFF55] leading-relaxed mb-4 drop-shadow-[3px_3px_0_#000]">
+                        SAAT KULESİ OKÇULARI
+                    </h1>
+                    <div class="dos-inset p-3 text-left text-lg md:text-xl mb-5 leading-snug">
+                        <p class="text-[#55FF55]">> YARIŞMACILAR: ÖMER, YAĞIZ, EFE, RIZA</p>
+                        <p class="text-white">> GÖREV: Mesafe ve tarih sorularına en yakın sayısal tahmini yap!</p>
+                        <p class="text-[#FFFF55]">> KURAL: En yakın tahmini yapan okçu saati TAM GÖBEĞİNDEN (12'den) vurur ve tezahüratları toplar!</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+                        <label class="text-xl text-[#55FFFF]">TUR SAYISI SEÇ:</label>
+                        <div class="flex gap-2">
+                            <button onclick="selectRounds(3)" id="rnd-3" class="dos-btn text-xs px-3 py-2">3 TUR</button>
+                            <button onclick="selectRounds(5)" id="rnd-5" class="dos-btn dos-btn-green text-xs px-3 py-2">5 TUR</button>
+                            <button onclick="selectRounds(7)" id="rnd-7" class="dos-btn text-xs px-3 py-2">7 TUR</button>
+                        </div>
+                    </div>
+
+                    <button onclick="startGame()" class="dos-btn dos-btn-green text-sm md:text-base px-6 py-4 w-full sm:w-auto">
+                        OYUNU BAŞLAT [ENTER]
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tezahürat Banner'ı (Tam İsabet Sonrası) -->
+            <div id="cheerOverlay" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[92%] max-w-xl text-center pointer-events-none">
+                <div id="cheerBanner" class="cheer-banner border-4 border-white px-4 py-2 shadow-[6px_6px_0_#000]">
+                    <div id="cheerTitle" class="pixel-font text-sm sm:text-base md:text-lg">TAM İSABET!</div>
+                    <div id="cheerSubtitle" class="vt-font text-xl sm:text-2xl font-bold mt-0.5">HELAL OLSUN!</div>
+                </div>
+            </div>
+
+            <!-- Oyun Sonu Şampiyonluk Ekranı -->
+            <div id="gameOverScreen" class="hidden absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-4 z-30">
+                <div class="dos-box-blue p-5 md:p-6 max-w-xl w-full text-center">
+                    <div class="pixel-font text-xs text-[#55FFFF] mb-2">*** TURNUVA SONA ERDİ ***</div>
+                    <h2 id="championTitle" class="pixel-font text-xl md:text-2xl text-[#FFFF55] mb-4">ŞAMPİYON: ÖMER!</h2>
+                    
+                    <div id="finalStandings" class="dos-inset p-3 mb-5 text-left space-y-2 text-xl">
+                        <!-- JS ile doldurulacak -->
+                    </div>
+
+                    <button onclick="resetToMenu()" class="dos-btn dos-btn-green text-xs md:text-sm px-6 py-3">
+                        YENİDEN OYNA [F5]
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alt Etkileşim ve Bilgi Paneli -->
+        <section id="controlPanel" class="dos-box p-3 md:p-4">
+            <!-- Soru Kutusu -->
+            <div class="dos-box-blue p-3 mb-3">
+                <div class="flex flex-wrap justify-between items-center gap-2 border-b border-[#55FFFF]/40 pb-1 mb-2">
+                    <span id="questionCategory" class="pixel-font text-[10px] sm:text-xs text-[#55FFFF]">[KATEGORİ: BEKLENİYOR]</span>
+                    <span id="questionUnit" class="pixel-font text-[10px] sm:text-xs text-[#FFFF55]">BİRİM: -</span>
+                </div>
+                <p id="questionText" class="vt-font text-2xl sm:text-3xl text-white leading-tight">
+                    Turnuvayı başlatmak için yukarıdaki "OYUNU BAŞLAT" butonuna basın...
+                </p>
+            </div>
+
+            <!-- Oyuncu Tahmin Giriş Alanı -->
+            <div id="inputArea" class="hidden">
+                <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#CCCCCC] p-3 border-2 border-[#555555]">
+                    <div class="flex items-center gap-3">
+                        <div id="activePlayerBadge" class="pixel-font text-xs sm:text-sm px-3 py-2 bg-[#000084] text-[#FFFF55] border-2 border-white">
+                            SIRA: ÖMER
+                        </div>
+                        <button id="btnSecretToggle" onclick="toggleSecretMode()" class="dos-btn text-[10px] px-2 py-2" title="Diğer oyuncular görmesin diye rakamları gizle">
+                            GİZLİ GİRİŞ: AÇIK
+                        </button>
+                    </div>
+
+                    <div class="flex flex-1 max-w-md items-center gap-2">
+                        <input 
+                            type="password" 
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            id="guessInput" 
+                            placeholder="Tahminini yaz..." 
+                            class="dos-inset w-full px-3 py-2 text-2xl sm:text-3xl font-bold tracking-widest focus:outline-none focus:border-[#FFFF55]"
+                            onkeydown="handleInputKey(event)"
+                        />
+                        <button id="btnSubmitGuess" onclick="submitPlayerGuess()" class="dos-btn dos-btn-green text-xs px-4 py-3 whitespace-nowrap">
+                            ONAYLA [ENTER]
+                        </button>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-lg text-[#222222]">
+                    <span id="helperHint">* Diğer oyuncular ekrana bakmasın! Tahminini girip ONAYLA'ya bas.</span>
+                    <button onclick="resetCurrentRoundInputs()" class="text-sm underline text-red-800 hover:text-red-600 font-bold">
+                        Tahminleri Sıfırla
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ateşleme Hazır Alanı -->
+            <div id="readyToFireArea" class="hidden text-center py-2">
+                <p class="text-2xl text-[#000084] font-bold mb-2">
+                    4 OKÇU DA YAYINI GERDİ! HEDEF: SAAT KULESİ!
+                </p>
+                <button onclick="fireAllArrows()" class="dos-btn dos-btn-red text-sm sm:text-base px-8 py-4 animate-bounce">
+                    🏹 OKLARI FIRLAT! [ENTER]
+                </button>
+            </div>
+
+            <!-- Tur Sonuç Özeti Alanı -->
+            <div id="roundResultArea" class="hidden">
+                <div class="dos-inset p-3 mb-3">
+                    <div class="flex flex-wrap justify-between items-center border-b border-gray-700 pb-2 mb-2">
+                        <span class="pixel-font text-xs sm:text-sm text-[#55FFFF]">DOĞRU CEVAP:</span>
+                        <span id="correctAnswerDisplay" class="pixel-font text-base sm:text-xl text-[#55FF55]">1453</span>
+                    </div>
+                    <div id="guessesBreakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-lg">
+                        <!-- Oyuncu farkları burada listelenecek -->
+                    </div>
+                </div>
+                <div class="text-right">
+                    <button id="btnNextRound" onclick="nextRound()" class="dos-btn dos-btn-green text-xs sm:text-sm px-6 py-3">
+                        SONRAKİ SORU >> [ENTER]
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. PC SPEAKER / 8-BIT RETRO SES MOTORU (Web Audio API)
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, duration, type = 'square', delay = 0, volume = 0.12) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+                
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                // Ses hatasını sessizce geç
+            }
+        }
+
+        // Retro Ses Efektleri
+        const SFX = {
+            beep: () => playTone(880, 0.08, 'square', 0, 0.08),
+            confirm: () => {
+                playTone(523.25, 0.08, 'square', 0, 0.1);
+                playTone(783.99, 0.12, 'square', 0.08, 0.1);
+            },
+            shoot: () => {
+                // Yay gerilme ve fırlatma vınlaması
+                if (!soundEnabled) return;
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.25);
+            },
+            hitWood: () => playTone(140, 0.12, 'triangle', 0, 0.2),
+            bullseye: () => {
+                // 8-bit Zafer ve Alkış Melodisi
+                const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                const times = [0, 0.1, 0.2, 0.32, 0.48, 0.60];
+                const durs  = [0.09, 0.09, 0.1, 0.14, 0.1, 0.35];
+                notes.forEach((n, i) => playTone(n, durs[i], 'square', times[i], 0.15));
+
+                // Retro beyaz gürültü alkış simülasyonu
+                if (!soundEnabled) return;
+                initAudio();
+                const bufferSize = audioCtx.sampleRate * 1.2;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1200;
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime + 0.2);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.4);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start(audioCtx.currentTime + 0.2);
+            }
+        };
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btnSound').innerText = soundEnabled ? 'SES: AÇIK' : 'SES: KAPALI';
+            if (soundEnabled) SFX.beep();
+        }
+
+        function toggleCRT() {
+            const crt = document.getElementById('crtOverlay');
+            crt.classList.toggle('crt-disabled');
+            const isOff = crt.classList.contains('crt-disabled');
+            document.getElementById('btnCrt').innerText = isOff ? 'CRT: KAPALI' : 'CRT: AÇIK';
+            SFX.beep();
+        }
+
+        /**
+         * ============================================================================
+         * 2. GENİŞ TÜRKÇE SORU HAVUZU (Mesafe, Yakınlık/Uzaklık, Yıl, Öncelik/Sonralık)
+         * ============================================================================
+         */
+        const QUESTION_POOL = [
+            // MESAFE / UZAKLIK / YÜKSEKLİK SORULARI
+            {
+                category: "MESAFE & COĞRAFYA",
+                text: "İstanbul ile Ankara arası kuş uçuşu mesafe yaklaşık kaç kilometredir?",
+                answer: 350,
+                unit: "km"
+            },
+            {
+                category: "UZAY & MESAFE",
+                text: "Dünya ile Ay arasındaki ortalama uzaklık kaç bin kilometredir?",
+                answer: 384,
+                unit: "bin km"
+            },
+            {
+                category: "YÜKSEKLİK & COĞRAFYA",
+                text: "Türkiye'nin en yüksek noktası olan Ağrı Dağı'nın yüksekliği kaç metredir?",
+                answer: 5137,
+                unit: "metre"
+            },
+            {
+                category: "YÜKSEKLİK & DÜNYA",
+                text: "Dünyanın en yüksek zirvesi Everest Dağı'nın yüksekliği kaç metredir?",
+                answer: 8848,
+                unit: "metre"
+            },
+            {
+                category: "NEHİR & UZUNLUK",
+                text: "Türkiye sınırları içindeki en uzun nehir olan Kızılırmak kaç kilometredir?",
+                answer: 1355,
+                unit: "km"
+            },
+            {
+                category: "MESAFE & YAKINLIK",
+                text: "Edirne'den Kars'a karayolu ile gidildiğinde yaklaşık kaç kilometre yol kat edilir?",
+                answer: 1680,
+                unit: "km"
+            },
+            {
+                category: "DERİNLİK & OKYANUS",
+                text: "Dünyanın en derin noktası olan Mariana Çukuru yaklaşık kaç metre derinliğindedir?",
+                answer: 10994,
+                unit: "metre"
+            },
+            {
+                category: "MESAFE & BOĞAZ",
+                text: "İstanbul Boğazı'nın Karadeniz'den Marmara'ya toplam uzunluğu kaç kilometredir?",
+                answer: 30,
+                unit: "km"
+            },
+            {
+                category: "KÖPRÜ & UZUNLUK",
+                text: "Dünyanın en uzun orta açıklıklı asma köprüsü 1915 Çanakkale Köprüsü'nün orta açıklığı kaç metredir?",
+                answer: 2023,
+                unit: "metre"
+            },
+            {
+                category: "UZAY & YAKINLIK",
+                text: "Güneş ışınlarının Güneş'ten çıkıp Dünya'ya ulaşması kaç saniye sürer?",
+                answer: 499,
+                unit: "saniye"
+            },
+            {
+                category: "MESAFE & DÜNYA",
+                text: "Dünya'nın Ekvator çevresi yaklaşık kaç kilometredir?",
+                answer: 40075,
+                unit: "km"
+            },
+            {
+                category: "MESAFE & TÜRKİYE",
+                text: "İzmir ile Antalya arasındaki karayolu mesafesi yaklaşık kaç kilometredir?",
+                answer: 460,
+                unit: "km"
+            },
+
+            // YIL / ÖNCELİK / SONRALIK SORULARI
+            {
+                category: "TARİH & YIL",
+                text: "Fatih Sultan Mehmet'in İstanbul'u fethettiği yıl hangisidir?",
+                answer: 1453,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & YIL",
+                text: "Türkiye Cumhuriyeti hangi yılda ilan edilmiştir?",
+                answer: 1923,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & ÖNCELİK",
+                text: "Malazgirt Meydan Muharebesi ile Anadolu'nun kapıları Türklere hangi yılda açıldı?",
+                answer: 1071,
+                unit: "Yılı"
+            },
+            {
+                category: "BİLİM & İCAT YILI",
+                text: "Johannes Gutenberg modern matbaayı Avrupa'da hangi yılda icat etmiştir?",
+                answer: 1450,
+                unit: "Yılı"
+            },
+            {
+                category: "UZAY & TARİH",
+                text: "Apollo 11 göreviyle insanoğlu Ay'a ilk kez hangi yılda ayak bastı?",
+                answer: 1969,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & ZAFER",
+                text: "Çanakkale Deniz Zaferi hangi yılda kazanılmıştır?",
+                answer: 1915,
+                unit: "Yılı"
+            },
+            {
+                category: "KEŞİF & YIL",
+                text: "Kristof Kolomb Amerika kıtasına ilk yolculuğunda hangi yılda ulaştı?",
+                answer: 1492,
+                unit: "Yılı"
+            },
+            {
+                category: "TEKNOLOJİ & YIL",
+                text: "İnternetin temelini oluşturan World Wide Web (WWW) halkın kullanımına hangi yılda açıldı?",
+                answer: 1991,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & ÖNCELİK",
+                text: "Osmanlı Devleti Söğüt ve Domaniç çevresinde hangi yılda kurulmuştur?",
+                answer: 1299,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & SONRALIK",
+                text: "Türkiye Büyük Millet Meclisi (TBMM) Ankara'da hangi yılda açılmıştır?",
+                answer: 1920,
+                unit: "Yılı"
+            },
+            {
+                category: "BİLİM & YIL",
+                text: "Alexander Fleming penisilini hangi yılda keşfetmiştir?",
+                answer: 1928,
+                unit: "Yılı"
+            },
+            {
+                category: "SPOR & TARİH",
+                text: "Modern Olimpiyat Oyunları ilk kez Atina'da hangi yılda düzenlenmiştir?",
+                answer: 1896,
+                unit: "Yılı"
+            },
+            {
+                category: "MİMARİ & YIL",
+                text: "Mimar Sinan'ın 'ustalık eserim' dediği Selimiye Camii hangi yılda tamamlandı?",
+                answer: 1575,
+                unit: "Yılı"
+            },
+            {
+                category: "TARİH & FARK",
+                text: "İstanbul'un Fethi (1453) ile Cumhuriyet'in İlanı (1923) arasında kaç yıl vardır?",
+                answer: 470,
+                unit: "Yıl"
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * 3. OYUN DURUMU VE OYUNCU VERİLERİ
+         * ============================================================================
+         */
+        const PLAYERS = [
+            { id: 0, name: "ÖMER",  color: "#FF5555", tunic: "#CC2222", hair: "#3B2314", score: 0, guess: null, diff: 0, isWinner: false },
+            { id: 1, name: "YAĞIZ", color: "#55FF55", tunic: "#22AA22", hair: "#111111", score: 0, guess: null, diff: 0, isWinner: false },
+            { id: 2, name: "EFE",   color: "#55FFFF", tunic: "#2266DD", hair: "#8B5A2B", score: 0, guess: null, diff: 0, isWinner: false },
+            { id: 3, name: "RIZA",  color: "#FFFF55", tunic: "#DDAA00", hair: "#4A4A4A", score: 0, guess: null, diff: 0, isWinner: false }
+        ];
+
+        const CHEER_MESSAGES = [
+            { title: "TAM İSABET! 12'DEN VURDU!", sub: "HELAL OLSUN SANA {NAME}!" },
+            { title: "SAATİ GÖBEĞİNDEN DELDİ!", sub: "KRAL OKÇU {NAME} SAHNEDE!" },
+            { title: "MUHTEŞEM ATIŞ! TAM MERKEZ!", sub: "ALKISLAR {NAME} İÇİN GELİYOR!" },
+            { title: "EFSANE KESKİN NİŞANCI!", sub: "YAŞA VAR OL {NAME}!" }
+        ];
+
+        let gameState = {
+            phase: 'START', // START, INPUT, READY_FIRE, FIRING, RESULT, GAMEOVER
+            totalRounds: 5,
+            currentRound: 1,
+            activePlayerIdx: 0,
+            secretMode: true,
+            usedQuestionIndices: [],
+            currentQuestion: null,
+            arrows: [],
+            confetti: [],
+            clouds: [
+                { x: 60, y: 45, speed: 0.15, scale: 1 },
+                { x: 280, y: 70, speed: 0.1, scale: 0.8 },
+                { x: 520, y: 40, speed: 0.18, scale: 1.1 }
+            ],
+            crowdCheerTimer: 0,
+            towerShake: 0
+        };
+
+        /**
+         * ============================================================================
+         * 4. OYUN AKIŞ KONTROLLERİ
+         * ============================================================================
+         */
+        function selectRounds(num) {
+            gameState.totalRounds = num;
+            [3, 5, 7].forEach(n => {
+                const btn = document.getElementById(`rnd-${n}`);
+                if (n === num) {
+                    btn.classList.add('dos-btn-green');
+                } else {
+                    btn.classList.remove('dos-btn-green');
+                }
+            });
+            SFX.beep();
+        }
+
+        function startGame() {
+            initAudio();
+            SFX.confirm();
+            PLAYERS.forEach(p => {
+                p.score = 0;
+                p.guess = null;
+                p.diff = 0;
+                p.isWinner = false;
+            });
+            gameState.currentRound = 1;
+            gameState.usedQuestionIndices = [];
+            gameState.arrows = [];
+            gameState.confetti = [];
+            gameState.crowdCheerTimer = 0;
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('roundBadge').classList.remove('hidden');
+
+            updateScoreboard();
+            setupRound();
+        }
+
+        function resetToMenu() {
+            SFX.beep();
+            gameState.phase = 'START';
+            gameState.arrows = [];
+            gameState.confetti = [];
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('cheerOverlay').classList.add('hidden');
+            document.getElementById('roundBadge').classList.add('hidden');
+            document.getElementById('inputArea').classList.add('hidden');
+            document.getElementById('readyToFireArea').classList.add('hidden');
+            document.getElementById('roundResultArea').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('questionCategory').innerText = '[KATEGORİ: BEKLENİYOR]';
+            document.getElementById('questionUnit').innerText = 'BİRİM: -';
+            document.getElementById('questionText').innerText = 'Turnuvayı başlatmak için yukarıdaki "OYUNU BAŞLAT" butonuna basın...';
+        }
+
+        function getRandomQuestion() {
+            if (gameState.usedQuestionIndices.length >= QUESTION_POOL.length) {
+                gameState.usedQuestionIndices = [];
+            }
+            let idx;
+            do {
+                idx = Math.floor(Math.random() * QUESTION_POOL.length);
+            } while (gameState.usedQuestionIndices.includes(idx));
+            gameState.usedQuestionIndices.push(idx);
+            return QUESTION_POOL[idx];
+        }
+
+        function setupRound() {
+            gameState.phase = 'INPUT';
+            gameState.activePlayerIdx = 0;
+            gameState.arrows = [];
+            gameState.confetti = [];
+            gameState.crowdCheerTimer = 0;
+
+            PLAYERS.forEach(p => {
+                p.guess = null;
+                p.diff = 0;
+                p.isWinner = false;
+            });
+
+            gameState.currentQuestion = getRandomQuestion();
+
+            // UI Güncellemeleri
+            document.getElementById('roundText').innerText = `${gameState.currentRound} / ${gameState.totalRounds}`;
+            document.getElementById('questionCategory').innerText = `[KATEGORİ: ${gameState.currentQuestion.category}]`;
+            document.getElementById('questionUnit').innerText = `BİRİM: ${gameState.currentQuestion.unit.toUpperCase()}`;
+            document.getElementById('questionText').innerText = gameState.currentQuestion.text;
+
+            document.getElementById('cheerOverlay').classList.add('hidden');
+            document.getElementById('roundResultArea').classList.add('hidden');
+            document.getElementById('readyToFireArea').classList.add('hidden');
+            document.getElementById('inputArea').classList.remove('hidden');
+
+            updatePlayerInputTurn();
+            updateScoreboard();
+        }
+
+        function toggleSecretMode() {
+            gameState.secretMode = !gameState.secretMode;
+            const input = document.getElementById('guessInput');
+            const btn = document.getElementById('btnSecretToggle');
+            if (gameState.secretMode) {
+                input.type = 'password';
+                btn.innerText = 'GİZLİ GİRİŞ: AÇIK';
+            } else {
+                input.type = 'number';
+                btn.innerText = 'GİZLİ GİRİŞ: KAPALI';
+            }
+            SFX.beep();
+            input.focus();
+        }
+
+        function updatePlayerInputTurn() {
+            const p = PLAYERS[gameState.activePlayerIdx];
+            const badge = document.getElementById('activePlayerBadge');
+            badge.innerText = `SIRA: ${p.name}`;
+            badge.style.color = p.color;
+
+            const input = document.getElementById('guessInput');
+            input.value = '';
+            input.placeholder = `${p.name} tahminini gir (${gameState.currentQuestion.unit})...`;
+            setTimeout(() => input.focus(), 50);
+
+            updateScoreboard();
+        }
+
+        function handleInputKey(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitPlayerGuess();
+            }
+        }
+
+        function submitPlayerGuess() {
+            if (gameState.phase !== 'INPUT') return;
+            const input = document.getElementById('guessInput');
+            const rawVal = input.value.trim();
+            const val = parseFloat(rawVal);
+
+            if (rawVal === '' || isNaN(val) || val < 0) {
+                // Hatalı giriş uyarısı (ekran titretme)
+                input.classList.add('border-red-500');
+                playTone(150, 0.15, 'sawtooth');
+                setTimeout(() => input.classList.remove('border-red-500'), 300);
+                return;
+            }
+
+            SFX.confirm();
+            PLAYERS[gameState.activePlayerIdx].guess = val;
+
+            if (gameState.activePlayerIdx < 3) {
+                gameState.activePlayerIdx++;
+                updatePlayerInputTurn();
+            } else {
+                // Tüm oyuncular tahminini girdi
+                gameState.phase = 'READY_FIRE';
+                document.getElementById('inputArea').classList.add('hidden');
+                document.getElementById('readyToFireArea').classList.remove('hidden');
+                updateScoreboard();
+            }
+        }
+
+        function resetCurrentRoundInputs() {
+            SFX.beep();
+            PLAYERS.forEach(p => p.guess = null);
+            gameState.activePlayerIdx = 0;
+            updatePlayerInputTurn();
+        }
+
+        /**
+         * ============================================================================
+         * 5. OK FIRLATMA VE İSABET HESAPLAMA MANTIĞI
+         * ============================================================================
+         */
+        function fireAllArrows() {
+            if (gameState.phase !== 'READY_FIRE') return;
+            gameState.phase = 'FIRING';
+            document.getElementById('readyToFireArea').classList.add('hidden');
+            SFX.shoot();
+
+            const correct = gameState.currentQuestion.answer;
+
+            // Farkları hesapla
+            let minDiff = Infinity;
+            PLAYERS.forEach(p => {
+                p.diff = Math.abs(p.guess - correct);
+                if (p.diff < minDiff) {
+                    minDiff = p.diff;
+                }
+            });
+
+            // En yakın tahmini yapan(lar)ı belirle (Beraberlik durumunda ikisi de göbekten vurur)
+            PLAYERS.forEach(p => {
+                p.isWinner = (p.diff === minDiff);
+            });
+
+            // Canvas boyutlarına göre ok hedeflerini hesapla
+            const w = canvas.width;
+            const h = canvas.height;
+            const towerX = w / 2;
+            const clockY = h * 0.34;
+            const clockRadius = Math.min(w, h) * 0.095;
+
+            gameState.arrows = PLAYERS.map((p, idx) => {
+                // Oyuncuların alt ekrandaki X pozisyonları
+                const startX = w * (0.16 + idx * 0.226);
+                const startY = h * 0.84;
+
+                let targetX, targetY;
+
+                if (p.isWinner) {
+                    // SAATİN TAM GÖBEĞİNE (12'den merkeze)
+                    // Birden fazla kazanan varsa çok hafif 3-4 piksel yan yana saplansın
+                    const winnerOffset = PLAYERS.filter((op, i) => op.isWinner && i < idx).length * 5 - 2;
+                    targetX = towerX + winnerOffset;
+                    targetY = clockY;
+                } else {
+                    // Hata oranına göre saatin kenarlarına, kulenin duvarına veya çimlere saplanma
+                    const relError = Math.min(p.diff / Math.max(correct, 10), 2.5);
+                    const side = (idx % 2 === 0 ? -1 : 1) * (Math.random() > 0.3 ? 1 : -1);
+                    
+                    if (relError < 0.25) {
+                        // Saatin dış halkası / çerçevesi
+                        const angle = (idx * 1.4) + 0.5;
+                        targetX = towerX + Math.cos(angle) * (clockRadius * 0.85);
+                        targetY = clockY + Math.sin(angle) * (clockRadius * 0.85);
+                    } else if (relError < 0.8) {
+                        // Saat kulesinin taş duvarı
+                        targetX = towerX + side * (clockRadius * (1.1 + Math.random() * 0.5));
+                        targetY = clockY + (Math.random() * 90 - 20);
+                    } else {
+                        // Kule dışı / çimenlik alan
+                        targetX = towerX + side * (clockRadius * (2.2 + Math.random() * 1.5));
+                        targetY = h * (0.65 + Math.random() * 0.12);
+                    }
+                }
+
+                return {
+                    player: p,
+                    startX,
+                    startY,
+                    targetX,
+                    targetY,
+                    progress: 0,
+                    speed: 0.024 + idx * 0.002,
+                    arcHeight: 70 + idx * 12,
+                    landed: false
+                };
+            });
+        }
+
+        function onAllArrowsLanded() {
+            gameState.phase = 'RESULT';
+            gameState.towerShake = 10;
+
+            const winners = PLAYERS.filter(p => p.isWinner);
+            winners.forEach(w => {
+                w.score += 100;
+            });
+
+            SFX.bullseye();
+            gameState.crowdCheerTimer = 240; // Tezahürat animasyon süresi (kare)
+            spawnConfetti(canvas.width / 2, canvas.height * 0.34);
+
+            // Tezahürat Banner'ını Göster
+            const winnerNames = winners.map(w => w.name).join(" & ");
+            const msgTemplate = CHEER_MESSAGES[Math.floor(Math.random() * CHEER_MESSAGES.length)];
+            document.getElementById('cheerTitle').innerText = msgTemplate.title;
+            document.getElementById('cheerSubtitle').innerText = msgTemplate.sub.replace('{NAME}', winnerNames);
+            document.getElementById('cheerOverlay').classList.remove('hidden');
+
+            // Sonuç Tablosunu Hazırla
+            const q = gameState.currentQuestion;
+            document.getElementById('correctAnswerDisplay').innerText = `${q.answer.toLocaleString('tr-TR')} ${q.unit}`;
+
+            const breakdown = document.getElementById('guessesBreakdown');
+            breakdown.innerHTML = '';
+
+            // Oyuncuları yakınlığa göre sırala
+            const sorted = [...PLAYERS].sort((a, b) => a.diff - b.diff);
+            sorted.forEach((p, rank) => {
+                const div = document.createElement('div');
+                div.className = `p-2 border ${p.isWinner ? 'border-[#FFFF55] bg-[#004400]' : 'border-gray-700 bg-black'}`;
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold" style="color:${p.color}">${rank + 1}. ${p.name}</span>
+                        <span class="text-xs px-1 ${p.isWinner ? 'bg-[#FFFF55] text-black font-bold' : 'text-gray-400'}">
+                            ${p.isWinner ? 'GÖBEKTEN (+100)' : 'ISKA'}
+                        </span>
+                    </div>
+                    <div class="text-white mt-1">Tahmin: <span class="text-[#55FFFF]">${p.guess.toLocaleString('tr-TR')}</span></div>
+                    <div class="text-sm text-gray-300">Fark: ${p.diff === 0 ? '0 (MÜKEMMEL!)' : p.diff.toLocaleString('tr-TR') + ' ' + q.unit}</div>
+                `;
+                breakdown.appendChild(div);
+            });
+
+            const btnNext = document.getElementById('btnNextRound');
+            if (gameState.currentRound >= gameState.totalRounds) {
+                btnNext.innerText = 'TURNUVA SONUCUNU GÖR >>';
+            } else {
+                btnNext.innerText = 'SONRAKİ SORU >> [ENTER]';
+            }
+
+            document.getElementById('roundResultArea').classList.remove('hidden');
+            updateScoreboard();
+        }
+
+        function nextRound() {
+            if (gameState.phase !== 'RESULT') return;
+            SFX.beep();
+            if (gameState.currentRound >= gameState.totalRounds) {
+                showGameOver();
+            } else {
+                gameState.currentRound++;
+                setupRound();
+            }
+        }
+
+        function showGameOver() {
+            gameState.phase = 'GAMEOVER';
+            document.getElementById('roundResultArea').classList.add('hidden');
+            document.getElementById('cheerOverlay').classList.add('hidden');
+
+            const sorted = [...PLAYERS].sort((a, b) => b.score - a.score);
+            const topScore = sorted[0].score;
+            const champions = sorted.filter(p => p.score === topScore);
+
+            const champTitle = document.getElementById('championTitle');
+            if (topScore === 0) {
+                champTitle.innerText = "DOSTLUK KAZANDI!";
+            } else if (champions.length > 1) {
+                champTitle.innerText = `ŞAMPİYONLAR: ${champions.map(c => c.name).join(' & ')}!`;
+            } else {
+                champTitle.innerText = `👑 ŞAMPİYON: ${champions[0].name}! 👑`;
+            }
+
+            const list = document.getElementById('finalStandings');
+            list.innerHTML = '';
+            sorted.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center p-2 border-b border-gray-800 ${idx === 0 && topScore > 0 ? 'bg-[#0000AA] text-[#FFFF55]' : ''}`;
+                row.innerHTML = `
+                    <span>${idx + 1}. <strong style="color:${p.color}">${p.name}</strong></span>
+                    <span class="pixel-font text-sm">${p.score} PUAN</span>
+                `;
+                list.appendChild(row);
+            });
+
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            SFX.bullseye();
+            spawnConfetti(canvas.width / 2, canvas.height * 0.3);
+        }
+
+        function updateScoreboard() {
+            PLAYERS.forEach((p, idx) => {
+                document.getElementById(`score-${idx}`).innerText = p.score;
+                const statusEl = document.getElementById(`status-${idx}`);
+                const cardEl = document.getElementById(`card-${idx}`);
+
+                cardEl.classList.remove('ring-4', 'ring-[#FFFF55]', 'scale-[1.02]');
+
+                if (gameState.phase === 'INPUT') {
+                    if (idx === gameState.activePlayerIdx) {
+                        statusEl.innerText = 'YAZIYOR...';
+                        statusEl.className = 'text-xs px-1.5 py-0.5 bg-[#FFFF55] text-black font-bold blink';
+                        cardEl.classList.add('ring-4', 'ring-[#FFFF55]', 'scale-[1.02]');
+                    } else if (p.guess !== null) {
+                        statusEl.innerText = 'HAZIR ✔';
+                        statusEl.className = 'text-xs px-1.5 py-0.5 bg-[#00AA00] text-white font-bold';
+                    } else {
+                        statusEl.innerText = 'BEKLİYOR';
+                        statusEl.className = 'text-xs px-1.5 py-0.5 bg-black text-gray-400';
+                    }
+                } else if (gameState.phase === 'READY_FIRE' || gameState.phase === 'FIRING') {
+                    statusEl.innerText = 'YAY GERİLDİ!';
+                    statusEl.className = 'text-xs px-1.5 py-0.5 bg-[#AA0000] text-[#FFFF55] font-bold';
+                } else if (gameState.phase === 'RESULT') {
+                    if (p.isWinner) {
+                        statusEl.innerText = '12\'DEN VURDU!';
+                        statusEl.className = 'text-xs px-1.5 py-0.5 bg-[#FFFF55] text-black font-bold';
+                        cardEl.classList.add('ring-4', 'ring-[#FFFF55]');
+                    } else {
+                        statusEl.innerText = 'ISKADI';
+                        statusEl.className = 'text-xs px-1.5 py-0.5 bg-gray-800 text-gray-400';
+                    }
+                } else {
+                    statusEl.innerText = 'HAZIR';
+                    statusEl.className = 'text-xs px-1.5 py-0.5 bg-black text-gray-400';
+                }
+            });
+        }
+
+        // Klavye kısayolları (Enter ile aşama geçişi)
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (gameState.phase === 'START') {
+                    startGame();
+                } else if (gameState.phase === 'READY_FIRE') {
+                    fireAllArrows();
+                } else if (gameState.phase === 'RESULT') {
+                    nextRound();
+                }
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 6. MS-DOS VGA PİKSEL ART CANVAS ÇİZİM MOTORU
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function spawnConfetti(x, y) {
+            const colors = ['#FF5555', '#55FF55', '#55FFFF', '#FFFF55', '#FF55FF', '#FFFFFF'];
+            for (let i = 0; i < 85; i++) {
+                gameState.confetti.push({
+                    x: x + (Math.random() * 80 - 40),
+                    y: y + (Math.random() * 40 - 20),
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 1.2) * 7,
+                    size: Math.floor(Math.random() * 5) + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 160 + Math.random() * 60
+                });
+            }
+        }
+
+        // Piksel Dikdörtgen Yardımcı Fonksiyonu
+        function pxRect(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+
+        function drawScene() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const horizonY = h * 0.62;
+
+            ctx.save();
+            // Kule sallanma efekti
+            if (gameState.towerShake > 0) {
+                const dx = (Math.random() - 0.5) * gameState.towerShake;
+                const dy = (Math.random() - 0.5) * gameState.towerShake;
+                ctx.translate(dx, dy);
+                gameState.towerShake *= 0.88;
+                if (gameState.towerShake < 0.5) gameState.towerShake = 0;
+            }
+
+            // 1. MS-DOS VGA GÖKYÜZÜ
+            pxRect(0, 0, w, horizonY, '#3388FF');
+            // Gökyüzü piksel ufuk şeridi
+            pxRect(0, horizonY - 18, w, 18, '#66AAFF');
+
+            // 2. PİKSEL GÜNEŞ (Sol Üst)
+            const sunX = w * 0.12;
+            const sunY = h * 0.14;
+            pxRect(sunX - 18, sunY - 18, 36, 36, '#FFFF55');
+            pxRect(sunX - 22, sunY - 12, 44, 24, '#FFFF55');
+            pxRect(sunX - 12, sunY - 22, 24, 44, '#FFFF55');
+
+            // 3. HAREKETLİ PİKSEL BULUTLAR
+            gameState.clouds.forEach(c => {
+                c.x += c.speed;
+                if (c.x > w + 80) c.x = -80;
+                const s = c.scale;
+                pxRect(c.x, c.y, 50 * s, 14 * s, '#FFFFFF');
+                pxRect(c.x + 10 * s, c.y - 8 * s, 30 * s, 10 * s, '#FFFFFF');
+                pxRect(c.x + 4 * s, c.y + 12 * s, 42 * s, 4 * s, '#CCCCCC');
+            });
+
+            // 4. UZAKTAKİ PİKSEL DAĞLAR VE AĞAÇLAR
+            drawPixelMountains(w, horizonY);
+
+            // 5. YEŞİLLİK ALAN (ÇİMENLİK)
+            pxRect(0, horizonY, w, h - horizonY, '#00AA00');
+            // Çimen dokusu piksel şeritleri
+            pxRect(0, horizonY, w, 6, '#55FF55');
+            for (let gx = 10; gx < w; gx += 45) {
+                const gy = horizonY + 18 + ((gx * 7) % 35);
+                pxRect(gx, gy, 4, 6, '#006600');
+                pxRect(gx + 4, gy + 2, 4, 4, '#55FF55');
+            }
+
+            // 6. TAM ORTADAKİ SAAT KULESİ
+            drawClockTower(w / 2, horizonY, w, h);
+
+            // 7. SEYİRCİLER (Tezahürat Yapan Piksel Kalabalık)
+            drawSpectators(w, horizonY);
+
+            // 8. 4 OKÇU KARAKTER (Ömer, Yağız, Efe, Rıza)
+            drawArchers(w, h);
+
+            // 9. UÇAN VE SAPLANAN OKLAR
+            drawArrows();
+
+            // 10. KONFETİLER
+            drawConfetti();
+
+            ctx.restore();
+        }
+
+        function drawPixelMountains(w, horizonY) {
+            const peaks = [
+                { x: w * 0.08, width: 140, height: 65 },
+                { x: w * 0.25, width: 170, height: 80 },
+                { x: w * 0.75, width: 160, height: 75 },
+                { x: w * 0.92, width: 140, height: 60 }
+            ];
+            peaks.forEach(p => {
+                const steps = 10;
+                for (let i = 0; i < steps; i++) {
+                    const ratio = (steps - i) / steps;
+                    const rowW = p.width * ratio;
+                    const rowH = p.height / steps;
+                    const y = horizonY - (i + 1) * rowH;
+                    pxRect(p.x - rowW / 2, y, rowW, rowH + 1, i > 6 ? '#EEEEEE' : '#226688');
+                }
+            });
+
+            // Uzak piksel çam ağaçları
+            const treePositions = [0.05, 0.14, 0.22, 0.31, 0.69, 0.78, 0.86, 0.95];
+            treePositions.forEach(pos => {
+                const tx = w * pos;
+                pxRect(tx - 3, horizonY - 12, 6, 12, '#663300');
+                pxRect(tx - 14, horizonY - 22, 28, 10, '#006600');
+                pxRect(tx - 10, horizonY - 32, 20, 10, '#008800');
+                pxRect(tx - 5, horizonY - 40, 10, 8, '#00AA00');
+            });
+        }
+
+        function drawClockTower(cx, horizonY, w, h) {
+            const towerW = Math.min(w * 0.16, 110);
+            const towerH = horizonY - (h * 0.22);
+            const topY = horizonY - towerH;
+
+            // Kule Tabanı (Taş Kaide)
+            pxRect(cx - towerW * 0.68, horizonY - 22, towerW * 1.36, 22, '#666666');
+            pxRect(cx - towerW * 0.68, horizonY - 22, towerW * 1.36, 4, '#AAAAAA');
+
+            // Ana Kule Gövdesi (Klasik Taş Dokusu)
+            pxRect(cx - towerW / 2, topY, towerW, towerH - 22, '#CCCCCC');
+            // Sağ taraf gölgesi (3D piksel derinlik)
+            pxRect(cx + towerW * 0.25, topY, towerW * 0.25, towerH - 22, '#999999');
+
+            // Taş Tuğla Detayları
+            for (let ty = topY + 12; ty < horizonY - 30; ty += 16) {
+                pxRect(cx - towerW * 0.4, ty, 12, 4, '#888888');
+                pxRect(cx + towerW * 0.05, ty + 6, 12, 4, '#777777');
+            }
+
+            // Kule Kapısı (Alt Orta)
+            const doorW = towerW * 0.34;
+            const doorH = 34;
+            pxRect(cx - doorW / 2, horizonY - 22 - doorH, doorW, doorH, '#442200');
+            pxRect(cx - doorW / 2 + 3, horizonY - 22 - doorH + 3, doorW - 6, doorH - 3, '#663300');
+
+            // Sivri Piksel Çatı (Külah)
+            const roofH = 44;
+            const roofSteps = 11;
+            for (let i = 0; i < roofSteps; i++) {
+                const ratio = (roofSteps - i) / roofSteps;
+                const rw = (towerW + 16) * ratio;
+                const rh = roofH / roofSteps;
+                pxRect(cx - rw / 2, topY - (i + 1) * rh, rw, rh + 1, i % 2 === 0 ? '#AA0000' : '#880000');
+            }
+            // Tepe Alemi (Altın Başlık)
+            pxRect(cx - 2, topY - roofH - 14, 4, 14, '#FFFF55');
+            pxRect(cx - 5, topY - roofH - 10, 10, 4, '#FFFF55');
+
+            // SAAT KADRANI (HEDEF GÖBEĞİ)
+            const clockY = h * 0.34;
+            const clockR = Math.min(w, h) * 0.095;
+
+            // Altın Dış Çerçeve
+            ctx.fillStyle = '#DDAA00';
+            ctx.beginPath();
+            ctx.arc(cx, clockY, clockR + 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Beyaz Saat Yüzeyi
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(cx, clockY, clockR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hedef Halkaları (Hafif Nişangah Çizgileri)
+            ctx.strokeStyle = '#FFCCCC';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(cx, clockY, clockR * 0.65, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Saat Rakam Noktaları (12, 3, 6, 9)
+            pxRect(cx - 2, clockY - clockR + 3, 4, 6, '#000000');
+            pxRect(cx - 2, clockY + clockR - 9, 4, 6, '#000000');
+            pxRect(cx - clockR + 3, clockY - 2, 6, 4, '#000000');
+            pxRect(cx + clockR - 9, clockY - 2, 6, 4, '#000000');
+
+            // Akrep ve Yelkovan
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(cx, clockY);
+            ctx.lineTo(cx + clockR * 0.45, clockY - clockR * 0.25);
+            ctx.moveTo(cx, clockY);
+            ctx.lineTo(cx, clockY - clockR * 0.68);
+            ctx.stroke();
+
+            // TAM GÖBEK NOKTASI (Kırmızı Merkez)
+            pxRect(cx - 4, clockY - 4, 8, 8, '#FF0000');
+            pxRect(cx - 2, clockY - 2, 4, 4, '#FFFF55');
+        }
+
+        function drawSpectators(w, horizonY) {
+            // Kulenin sağında ve solunda tezahürat yapan piksel seyirciler
+            const cheerJump = gameState.crowdCheerTimer > 0 ? Math.abs(Math.sin(gameState.crowdCheerTimer * 0.3)) * 8 : 0;
+            if (gameState.crowdCheerTimer > 0) gameState.crowdCheerTimer--;
+
+            const crowdX = [
+                w * 0.34, w * 0.37, w * 0.40,
+                w * 0.60, w * 0.63, w * 0.66
+            ];
+            const shirtColors = ['#FF55FF', '#55FFFF', '#FFFF55', '#FF5555', '#FFFFFF', '#55FF55'];
+
+            crowdX.forEach((sx, i) => {
+                const jump = (i % 2 === 0 ? cheerJump : cheerJump * 0.7);
+                const sy = horizonY + 4 - jump;
+
+                // Gövde
+                pxRect(sx - 4, sy - 14, 8, 10, shirtColors[i]);
+                // Kafa
+                pxRect(sx - 3, sy - 20, 6, 6, '#FFCC99');
+                // Tezahürat sırasında havaya kalkan kollar!
+                if (gameState.crowdCheerTimer > 0) {
+                    pxRect(sx - 7, sy - 22, 3, 8, '#FFCC99');
+                    pxRect(sx + 4, sy - 22, 3, 8, '#FFCC99');
+                }
+            });
+        }
+
+        function drawArchers(w, h) {
+            PLAYERS.forEach((p, idx) => {
+                const ax = w * (0.16 + idx * 0.226);
+                const ay = h * 0.88;
+                const isTurn = (gameState.phase === 'INPUT' && gameState.activePlayerIdx === idx);
+                const isCheering = (gameState.phase === 'RESULT' && p.isWinner);
+                const bounce = isCheering ? Math.abs(Math.sin(Date.now() * 0.015)) * 10 : (isTurn ? Math.abs(Math.sin(Date.now() * 0.008)) * 4 : 0);
+
+                const y = ay - bounce;
+
+                // Gölge
+                pxRect(ax - 14, ay + 2, 28, 6, 'rgba(0,0,0,0.35)');
+
+                // Bacaklar
+                pxRect(ax - 8, y - 14, 6, 14, '#222244');
+                pxRect(ax + 2, y - 14, 6, 14, '#222244');
+
+                // Okçu Tunik / Gövde
+                pxRect(ax - 10, y - 32, 20, 18, p.tunic);
+                // Kemer
+                pxRect(ax - 10, y - 20, 20, 3, '#442200');
+
+                // Kafa
+                pxRect(ax - 8, y - 46, 16, 14, '#FFCC99');
+                // Saç ve Okçu Şapkası
+                pxRect(ax - 9, y - 50, 18, 5, p.tunic);
+                pxRect(ax - 4, y - 54, 8, 4, '#FFFF55'); // Şapka tüyü
+
+                // Yay (Sol/Ön tarafta)
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(ax + 8, y - 28, 14, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.stroke();
+
+                // Yay Kirişi
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(ax + 10, y - 41);
+                ctx.lineTo(ax + 10, y - 15);
+                ctx.stroke();
+
+                // Oyuncu İsim Etiketi (Altında MS-DOS Kutusu)
+                ctx.font = 'bold 13px "Press Start 2P", monospace';
+                const labelW = ctx.measureText(p.name).width + 12;
+                pxRect(ax - labelW / 2, ay + 10, labelW, 20, '#000000');
+                ctx.fillStyle = isTurn ? '#FFFF55' : p.color;
+                ctx.textAlign = 'center';
+                ctx.fillText(p.name, ax, ay + 25);
+            });
+        }
+
+        function drawArrows() {
+            if (gameState.arrows.length === 0) return;
+
+            let allLanded = true;
+
+            gameState.arrows.forEach(arrow => {
+                if (!arrow.landed) {
+                    arrow.progress += arrow.speed;
+                    if (arrow.progress >= 1) {
+                        arrow.progress = 1;
+                        arrow.landed = true;
+                        SFX.hitWood();
+                    } else {
+                        allLanded = false;
+                    }
+                }
+
+                // Parabolik uçuş hesabı
+                const t = arrow.progress;
+                const curX = arrow.startX + (arrow.targetX - arrow.startX) * t;
+                const linearY = arrow.startY + (arrow.targetY - arrow.startY) * t;
+                const arcOffset = Math.sin(t * Math.PI) * arrow.arcHeight;
+                const curY = linearY - arcOffset;
+
+                // Okun açısını hesapla
+                const nextT = Math.min(t + 0.05, 1);
+                const nextX = arrow.startX + (arrow.targetX - arrow.startX) * nextT;
+                const nextY = (arrow.startY + (arrow.targetY - arrow.startY) * nextT) - Math.sin(nextT * Math.PI) * arrow.arcHeight;
+                const angle = arrow.landed
+                    ? Math.atan2(arrow.targetY - arrow.startY, arrow.targetX - arrow.startX)
+                    : Math.atan2(nextY - curY, nextX - curX);
+
+                ctx.save();
+                ctx.translate(curX, curY);
+                ctx.rotate(angle);
+
+                // Ok Gövdesi
+                pxRect(-22, -1.5, 22, 3, '#DEB887');
+                // Metal Ok Ucu
+                pxRect(0, -3, 6, 6, '#CCCCCC');
+                // Oyuncu Renginde Ok Tüyü (Yelek)
+                pxRect(-24, -4, 7, 8, arrow.player.color);
+
+                ctx.restore();
+
+                // Saplandıktan sonra okun yanında oyuncunun adını küçük etiketle göster
+                if (arrow.landed) {
+                    ctx.font = 'bold 11px "VT323", monospace';
+                    const tag = `${arrow.player.name}`;
+                    pxRect(arrow.targetX - 18, arrow.targetY - 22, 36, 13, 'rgba(0,0,0,0.75)');
+                    ctx.fillStyle = arrow.player.color;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(tag, arrow.targetX, arrow.targetY - 12);
+                }
+            });
+
+            if (gameState.phase === 'FIRING' && allLanded) {
+                onAllArrowsLanded();
+            }
+        }
+
+        function drawConfetti() {
+            for (let i = gameState.confetti.length - 1; i >= 0; i--) {
+                const c = gameState.confetti[i];
+                c.x += c.vx;
+                c.y += c.vy;
+                c.vy += 0.18; // Yerçekimi
+                c.life--;
+
+                pxRect(c.x, c.y, c.size, c.size, c.color);
+
+                if (c.life <= 0 || c.y > canvas.height) {
+                    gameState.confetti.splice(i, 1);
+                }
+            }
+        }
+
+        function gameLoop() {
+            drawScene();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Sayfa Yüklendiğinde Başlat
+        window.onload = function () {
+            resizeCanvas();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
