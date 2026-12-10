@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mırnav Lunapark Macerası</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            background: #38bdf8;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Classic Flash Game Glossy Buttons */
+        .flash-btn {
+            background: linear-gradient(180deg, #ffde59 0%, #ff914d 100%);
+            border: 4px solid #ffffff;
+            box-shadow: 0 6px 0 #c2410c, 0 10px 20px rgba(0,0,0,0.25);
+            color: #5c1d05;
+            font-weight: 700;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            cursor: pointer;
+        }
+        .flash-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #c2410c, 0 14px 24px rgba(0,0,0,0.3);
+        }
+        .flash-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #c2410c, 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .flash-btn-blue {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 5px 0 #1e3a8a, 0 8px 15px rgba(0,0,0,0.2);
+            color: #ffffff;
+        }
+        .flash-btn-blue:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #1e3a8a;
+        }
+        .flash-btn-pink {
+            background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 5px 0 #831843, 0 8px 15px rgba(0,0,0,0.2);
+            color: #ffffff;
+        }
+        .flash-panel {
+            background: rgba(255, 255, 255, 0.96);
+            border: 6px solid #fbbf24;
+            box-shadow: 0 14px 0 #d97706, 0 25px 50px rgba(0,0,0,0.4);
+        }
+        .hud-pill {
+            background: rgba(255, 255, 255, 0.92);
+            border: 3px solid #f59e0b;
+            box-shadow: 0 4px 0 #b45309;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-10px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        /* Custom scrollbar for shop */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #fef3c7; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 10px; }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <!-- Main HTML5 Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TOP HUD BAR -->
+    <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Left Stats -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <!-- Gold Coins -->
+            <div class="hud-pill rounded-full px-3 sm:px-4 py-1.5 flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">🪙</span>
+                <div>
+                    <div class="text-[10px] uppercase font-bold text-amber-700 leading-none">Altın</div>
+                    <div id="coin-count" class="text-lg sm:text-xl font-black text-amber-900 leading-tight">0</div>
+                </div>
+            </div>
+
+            <!-- Solved Riddles -->
+            <div class="hud-pill rounded-full px-3 sm:px-4 py-1.5 flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">🧩</span>
+                <div>
+                    <div class="text-[10px] uppercase font-bold text-purple-700 leading-none">Bilmece</div>
+                    <div class="text-lg sm:text-xl font-black text-purple-900 leading-tight"><span id="riddle-count">0</span>/50</div>
+                </div>
+            </div>
+
+            <!-- Rides Enjoyed -->
+            <div class="hidden md:flex hud-pill rounded-full px-4 py-1.5 items-center gap-2">
+                <span class="text-2xl">🎡</span>
+                <div>
+                    <div class="text-[10px] uppercase font-bold text-pink-700 leading-none">Eğlence</div>
+                    <div id="ride-count" class="text-xl font-black text-pink-900 leading-tight">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Quick Ride Warp / Map Indicator -->
+        <div class="hidden lg:flex items-center gap-1.5 bg-white/85 backdrop-blur-sm border-2 border-sky-400 rounded-full px-3 py-1 shadow-md pointer-events-auto">
+            <span class="text-xs font-extrabold text-sky-800 mr-1">Hızlı Git:</span>
+            <button onclick="teleportToRide('slide')" class="text-xs bg-rose-500 hover:bg-rose-600 text-white font-bold px-2.5 py-1 rounded-full transition">🌈 Kaydırak</button>
+            <button onclick="teleportToRide('carousel')" class="text-xs bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1 rounded-full transition">🎠 Atlıkarınca</button>
+            <button onclick="teleportToRide('ferris')" class="text-xs bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-full transition">🎡 Dönme Dolap</button>
+            <button onclick="teleportToRide('coaster')" class="text-xs bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-full transition">🎢 Hız Treni</button>
+            <button onclick="teleportToRide('swing')" class="text-xs bg-purple-500 hover:bg-purple-600 text-white font-bold px-2.5 py-1 rounded-full transition">🚀 Salıncak</button>
+        </div>
+
+        <!-- Right Action Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button onclick="openShop()" class="flash-btn-pink rounded-full px-3 sm:px-4 py-2 font-bold text-sm sm:text-base flex items-center gap-1.5">
+                <span>🎩</span> <span class="hidden sm:inline">Dükkan</span>
+            </button>
+            <button id="sound-btn" onclick="toggleAudio()" class="flash-btn-blue rounded-full w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-lg sm:text-xl" title="Sesi Aç/Kapat">
+                🔊
+            </button>
+            <button onclick="showHelpModal()" class="hud-pill rounded-full w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-lg font-black text-amber-800 hover:bg-amber-100" title="Nasıl Oynanır?">
+                ?
+            </button>
+        </div>
+    </div>
+
+    <!-- FLOATING TOAST / NOTIFICATION BANNER -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+        <div id="toast-content" class="bg-amber-400 border-4 border-white text-amber-950 font-extrabold px-6 py-2.5 rounded-full shadow-xl text-base sm:text-lg flex items-center gap-2">
+            <span>✨</span> <span id="toast-text">Harika!</span>
+        </div>
+    </div>
+
+    <!-- START SCREEN OVERLAY (FLASH GAME SPLASH STYLE) -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-b from-sky-400/70 via-purple-400/50 to-pink-400/70 backdrop-blur-xs">
+        <div class="flash-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center relative overflow-hidden pop-in">
+            <!-- Decorative corner ribbons -->
+            <div class="absolute -top-6 -left-6 w-24 h-24 bg-pink-400 rounded-full opacity-30"></div>
+            <div class="absolute -bottom-8 -right-8 w-32 h-32 bg-sky-400 rounded-full opacity-30"></div>
+
+            <div class="inline-block bg-gradient-to-r from-pink-500 via-amber-500 to-emerald-500 text-white text-xs sm:text-sm font-black uppercase tracking-widest px-4 py-1 rounded-full mb-3 shadow">
+                ★ Flash Oyun Klasikleri Tadında ★
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-500 via-orange-500 to-rose-600 drop-shadow-sm mb-2 animate-float">
+                MIRNAV LUNAPARK MACERASI
+            </h1>
+
+            <p class="text-slate-700 font-semibold text-base sm:text-lg mb-6 leading-relaxed">
+                Meraklı minik kedi <span class="text-orange-600 font-extrabold">Mırnav</span> ile rengarenk lunaparkı keşfet!
+                Merdivenlere tırman, oyuncak kapılarındaki <span class="text-purple-600 font-extrabold">50 eğlenceli bilmeceyi</span> çöz, altınları kap ve oyuncakların tadını çıkar!
+            </p>
+
+            <!-- Controls Preview Pills -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 mb-6 text-xs sm:text-sm font-bold text-amber-900">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="bg-white border-2 border-amber-400 rounded-lg px-2.5 py-1 shadow-xs">◀ ▶</span>
+                    <span>Yürü & Koş</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="bg-white border-2 border-amber-400 rounded-lg px-2.5 py-1 shadow-xs">▲ / Boşluk</span>
+                    <span>Tırman & Zıpla</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="bg-white border-2 border-amber-400 rounded-lg px-2.5 py-1 shadow-xs">E / Enter</span>
+                    <span>Oyuncağa Bin</span>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="flash-btn rounded-full px-10 py-4 text-2xl sm:text-3xl tracking-wide w-full sm:w-auto">
+                🎮 OYUNA BAŞLA!
+            </button>
+        </div>
+    </div>
+
+    <!-- RIDDLE GATE MODAL -->
+    <div id="riddle-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-xs">
+        <div class="flash-panel rounded-3xl max-w-lg w-full p-6 sm:p-7 relative pop-in">
+            <!-- Ride Header Badge -->
+            <div class="flex items-center justify-between mb-4">
+                <span id="riddle-ride-badge" class="bg-gradient-to-r from-purple-600 to-pink-500 text-white font-extrabold text-sm px-4 py-1.5 rounded-full shadow">
+                    🌈 Gökkuşağı Kaydırağı Geçidi
+                </span>
+                <button onclick="closeRiddleModal()" class="w-9 h-9 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white font-black text-slate-600 transition flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Gatekeeper Cat/Mascot Speech -->
+            <div class="bg-gradient-to-br from-amber-50 to-orange-100 border-4 border-amber-300 rounded-2xl p-4 sm:p-5 mb-5 relative">
+                <div class="flex items-start gap-3">
+                    <div class="text-4xl sm:text-5xl bg-white rounded-2xl p-2 border-2 border-amber-300 shadow-xs shrink-0">
+                        🦁
+                    </div>
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-700 mb-1">
+                            Geçit Bekçisi Bilmecesi (<span id="riddle-number">#1</span>)
+                        </div>
+                        <p id="riddle-question" class="text-lg sm:text-xl font-extrabold text-slate-800 leading-snug">
+                            Bilmece metni buraya gelecek...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Message -->
+            <div id="riddle-feedback" class="hidden mb-4 p-3 rounded-xl font-extrabold text-center text-base"></div>
+
+            <!-- 4 Multiple Choice Buttons -->
+            <div id="riddle-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- CAT ACCESSORY SHOP MODAL -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-xs">
+        <div class="flash-panel rounded-3xl max-w-2xl w-full p-6 relative pop-in max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b-2 border-amber-200">
+                <div class="flex items-center gap-2">
+                    <span class="text-3xl">🎪</span>
+                    <div>
+                        <h2 class="text-2xl font-black text-amber-900">Mırnav Kostüm Dükkanı</h2>
+                        <p class="text-xs font-bold text-amber-700">Bilmecelerden kazandığın altınlarla kedini süsle!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-100 border-2 border-amber-400 rounded-full px-3 py-1 font-black text-amber-900 flex items-center gap-1">
+                        <span>🪙</span> <span id="shop-coin-display">0</span>
+                    </div>
+                    <button onclick="closeShop()" class="w-9 h-9 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white font-black text-slate-600 transition flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <div id="shop-items-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto py-4 pr-1">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- HELP / CONTROLS MODAL -->
+    <div id="help-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-xs">
+        <div class="flash-panel rounded-3xl max-w-md w-full p-6 text-center pop-in">
+            <h2 class="text-2xl font-black text-amber-900 mb-3">🐾 Nasıl Oynanır?</h2>
+            <ul class="text-left space-y-2.5 text-slate-700 font-bold text-sm sm:text-base mb-5 bg-amber-50 p-4 rounded-2xl border-2 border-amber-200">
+                <li>⬅️ ➡️ <b>Sağ / Sol Ok:</b> Lunaparkta yürü ve koş.</li>
+                <li>⬆️ <b>Yukarı Ok:</b> Merdivenlere tırman veya zıpla.</li>
+                <li>␣ <b>Boşluk (Space):</b> Zıpla ve havadaki yumakları topla.</li>
+                <li>🎟️ <b>Oyuncak Kapıları:</b> Parlayan kapıların önüne gelince <b>"Bilmeceyi Çöz & Bin"</b> butonuna bas (veya E / Yukarı Ok kullan).</li>
+                <li>🪙 <b>Altın Ödülü:</b> Her doğru bilmece sana <b>1 Altın</b> kazandırır ve oyuncağı çalıştırır!</li>
+            </ul>
+            <button onclick="closeHelpModal()" class="flash-btn rounded-full px-8 py-2.5 text-lg">Anladım!</button>
+        </div>
+    </div>
+
+    <!-- CONTEXTUAL ACTION PROMPT (Appears above player near a ride gate) -->
+    <div id="interact-prompt" class="hidden fixed bottom-24 sm:bottom-10 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+        <button id="interact-btn" onclick="triggerNearbyRide()" class="flash-btn rounded-full px-6 py-3 text-base sm:text-xl flex items-center gap-2 animate-bounce">
+            <span id="interact-icon">🎟️</span>
+            <span id="interact-label">Bilmeceyi Çöz & Kay!</span>
+        </button>
+    </div>
+
+    <!-- MOBILE / ON-SCREEN TOUCH CONTROLS -->
+    <div id="touch-controls" class="sm:hidden fixed bottom-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-left" class="w-14 h-14 rounded-2xl bg-white/85 border-4 border-amber-400 shadow-lg text-2xl font-black text-amber-900 active:scale-95">◀</button>
+            <button id="btn-right" class="w-14 h-14 rounded-2xl bg-white/85 border-4 border-amber-400 shadow-lg text-2xl font-black text-amber-900 active:scale-95">▶</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-up" class="w-14 h-14 rounded-2xl bg-sky-400/90 border-4 border-white shadow-lg text-xl font-black text-white active:scale-95">▲</button>
+            <button id="btn-jump" class="w-14 h-14 rounded-2xl bg-pink-500/90 border-4 border-white shadow-lg text-sm font-black text-white active:scale-95">ZIPLA</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * MIRNAV LUNAPARK MACERASI - FLASH STYLE 2D AMUSEMENT PARK GAME
+ * ============================================================================
+ */
+
+// --- 1. PROCEDURAL WEB AUDIO ENGINE (Retro/Flash Cheerful SFX & Melody) ---
+class SoundManager {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.bgmInterval = null;
+        this.noteIndex = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        const btn = document.getElementById('sound-btn');
+        btn.textContent = this.enabled ? '🔊' : '🔇';
+        if (this.enabled) {
+            this.init();
+            this.startBGM();
+        } else {
+            this.stopBGM();
+        }
+    }
+
+    playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (slideTo) {
+                osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+            }
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+    }
+
+    playJump() {
+        this.playTone(320, 'sine', 0.18, 0.14, 620);
+    }
+
+    playMeow() {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(760, now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.35);
+            gain.gain.setValueAtTime(0.01, now);
+            gain.gain.linearRampToValueAtTime(0.15, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.38);
+        } catch (e) {}
+    }
+
+    playCoin() {
+        this.playTone(987.77, 'sine', 0.09, 0.15);
+        setTimeout(() => this.playTone(1318.51, 'sine', 0.25, 0.15), 80);
+    }
+
+    playCorrect() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.18, 0.16), i * 75);
+        });
+    }
+
+    playWrong() {
+        this.playTone(240, 'sawtooth', 0.18, 0.12, 160);
+        setTimeout(() => this.playTone(180, 'sawtooth', 0.25, 0.12, 130), 140);
+    }
+
+    playSlideWhoosh() {
+        this.playTone(700, 'sine', 0.65, 0.12, 220);
+    }
+
+    startBGM() {
+        if (this.bgmInterval || !this.enabled) return;
+        // Cheerful carnival carousel melody
+        const melody = [
+            523.25, 659.25, 783.99, 659.25,
+            587.33, 698.46, 880.00, 698.46,
+            523.25, 659.25, 783.99, 1046.50,
+            987.77, 783.99, 659.25, 587.33
+        ];
+        this.bgmInterval = setInterval(() => {
+            if (!this.enabled || document.hidden) return;
+            const freq = melody[this.noteIndex % melody.length];
+            this.playTone(freq, 'sine', 0.22, 0.035);
+            this.noteIndex++;
+        }, 340);
+    }
+
+    stopBGM() {
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
+    }
+}
+
+const sfx = new SoundManager();
+
+// --- 2. BANK OF 50 UNIQUE TURKISH RIDDLES (50 FARKLI BİLMECE) ---
+const RIDDLES_BANK = [
+    { q: "Daldan dala atlarım, kuyruğumla sarkarım, muzu görünce çok sevinirim. Ben kimim?", options: ["Maymun", "Sincap", "Kedi", "Papağan"], a: 0 },
+    { q: "Ben giderim o gider, üstümde gölge eder.", options: ["Bulut", "Şemsiye", "Şapka", "Kuş"], a: 1 },
+    { q: "Kuyruğu var at değil, kanadı var kuş değil.", options: ["Kelebek", "Uçurtma", "Balık", "Arı"], a: 2 },
+    { q: "Sıra sıra odalar, birbirini kovalar.", options: ["Otobüs", "Tren", "Apartman", "Karınca"], a: 1 },
+    { q: "Akşam baktım çok idi, sabah baktım yok idi.", options: ["Bulutlar", "Yıldızlar", "Ateşböcekleri", "Kuşlar"], a: 1 },
+    { q: "Çarşıdan aldım bir tane, eve geldim bin tane.", options: ["Üzüm", "Karpuz", "Nar", "Portakal"], a: 2 },
+    { q: "Küçücük fıçıcık, içi dolu turşucuk.", options: ["Limon", "Zeytin", "Ceviz", "Elma"], a: 0 },
+    { q: "Dışı var içi yok, tekme yer suçu yok.", options: ["Davul", "Top", "Balon", "Yastık"], a: 1 },
+    { q: "Ağzı var dili yok, nefesi var canı yok.", options: ["Balık", "Körük", "Balon", "Radyo"], a: 2 },
+    { q: "Gündüz yatar, gece gezer; gökyüzünde ışık saçar.", options: ["Güneş", "Ay", "Yıldız", "Fener"], a: 1 },
+    { q: "Kışın yatar, yazın kalkar; yeşil elbisesini takar.", options: ["Ağaç", "Ayı", "Kaplumbağa", "Çimen"], a: 0 },
+    { q: "Benim bir hayvanım var, kuyruğundan uzun burnu var.", options: ["Zürafa", "Fil", "Karıncayiyen", "Timsah"], a: 1 },
+    { q: "Yer altında sakallı dede.", options: ["Havuç", "Patates", "Pırasa", "Soğan"], a: 2 },
+    { q: "Sarıdır sarkar, düşerim diye korkar.", options: ["Muz", "Ayva", "Limon", "Armut"], a: 1 },
+    { q: "İki camlı pencere, bakıp durur her yere.", options: ["Televizyon", "Gözlük", "Ayna", "Dürbün"], a: 1 },
+    { q: "Kulağı var duymaz, burnu var koklamaz, ağzı var konuşmaz.", options: ["Oyuncak Bebek", "Kardan Adam", "Heykel", "Tablo"], a: 0 },
+    { q: "Kanadı var uçamaz, petek yapar doyamaz.", options: ["Kelebek", "Arı", "Uğurböceği", "Sinek"], a: 1 },
+    { q: "Yazın giyinir, kışın soyunur.", options: ["İnsan", "Ağaç", "Koyun", "Kedi"], a: 1 },
+    { q: "Gökte açık pencere, kalaylı bir tencere.", options: ["Güneş", "Dolunay", "Bulut", "Gökkuşağı"], a: 1 },
+    { q: "Bir küçücük mil taşı, dolaşır dağı taşı.", options: ["Göz", "Saat", "Rüzgar", "Kuş"], a: 0 },
+    { q: "Elsiz ayaksız kapıyı açar.", options: ["Anahtar", "Rüzgar", "Kedi", "Gölge"], a: 1 },
+    { q: "İçi kırmızı dışı yeşil, çekirdekleri siyah dizili.", options: ["Kavun", "Karpuz", "Kivi", "Çilek"], a: 1 },
+    { q: "Her gün yeniden doğar, dünyaya ışık yayar.", options: ["Ay", "Güneş", "Lamba", "Mum"], a: 1 },
+    { q: "Dört ayağı var ama yürüyemez.", options: ["Masa", "Kaplumbağa", "Kurbağa", "Bebek"], a: 0 },
+    { q: "Hem ısıtır hem yakar, bacasından duman çıkar.", options: ["Güneş", "Soba", "Ütü", "Fırın"], a: 1 },
+    { q: "Yol üstünde kilitli sandık.", options: ["Ceviz", "Kaplumbağa", "Hazine", "Taş"], a: 1 },
+    { q: "Karşıdan baktım hiç yok, yanına vardım pek çok.", options: ["Karınca", "Sis", "Bulut", "Yıldız"], a: 0 },
+    { q: "Beyaz tarlaya siyah tohum ekilir.", options: ["Kar ve Kömür", "Kağıt ve Yazı", "Süt ve Çörekotu", "Bulut ve Yağmur"], a: 1 },
+    { q: "Ağaç üstünde kilitli sandık.", options: ["Ceviz", "Elma", "Kozalak", "Kuş Yuvası"], a: 0 },
+    { q: "Kuyruğu var, canlı değil; konuşur ama ağzı değil.", options: ["Radyo", "Televizyon", "Telefon", "Papağan"], a: 0 },
+    { q: "Mavi atlas, iğne batmaz, makas kesmez, terzi biçmez.", options: ["Deniz", "Gökyüzü", "Bulut", "Buz"], a: 1 },
+    { q: "Suyu içer, ateşi söndürür; gökten yere süzülür.", options: ["Kar", "Yağmur", "Dolu", "Rüzgar"], a: 1 },
+    { q: "Geceleyin parıldar, karanlıkta yol arar.", options: ["Ateşböceği", "Baykuş", "Yarasa", "Kedi"], a: 0 },
+    { q: "Üstü çayır biçilir, altı çeşme içilir.", options: ["İnek", "Koyun", "Keçi", "Bulut"], a: 1 },
+    { q: "Renk renk açar gökyüzünde, yağmur dinince görünür bize.", options: ["Uçurtma", "Gökkuşağı", "Havai Fişek", "Balon"], a: 1 },
+    { q: "Dişleri var ısırmaz, saçlarımızı tarar durmaz.", options: ["Tarak", "Fırça", "Makas", "Testere"], a: 0 },
+    { q: "Bir sapı var, yüz yaprağı var; okudukça bilgi katar.", options: ["Ağaç", "Kitap", "Çiçek", "Defter"], a: 1 },
+    { q: "Ne kanı var ne canı, beş tanedir parmağı.", options: ["Eldiven", "Robot", "Kukla", "Gölge"], a: 0 },
+    { q: "Dağdan gelir taştan gelir, bir kükremiş aslan gelir.", options: ["Rüzgar", "Sel / Dere", "Çığ", "Şimşek"], a: 1 },
+    { q: "Kendi küçücük, boyu uzun; karanlığı aydınlatır.", options: ["Mum", "Kibrit", "Fener", "Ampul"], a: 0 },
+    { q: "Bilgi verir herkese, en güzel dosttur bize.", options: ["Televizyon", "Kitap", "Bilgisayar", "Oyun"], a: 1 },
+    { q: "Yuvarlaktır teker değil, tatlıdır şeker değil.", options: ["Elma", "Portakal", "Karpuz", "Simit"], a: 1 },
+    { q: "Evini sırtında taşır, yavaş yavaş dolaşır.", options: ["Salyangoz", "Kirpi", "Karınca", "Sincap"], a: 0 },
+    { q: "Kışın soğukta donar, güneş çıkınca ağlar.", options: ["Kardan Adam", "Buz", "Bulut", "Cam"], a: 0 },
+    { q: "Sesi var kendi yok, eser durur yönü yok.", options: ["Rüzgar", "Yankı", "Müzik", "Su"], a: 0 },
+    { q: "İki kardeştir yan yana durur, her şeyi görür ama birbirini görmez.", options: ["Kulaklar", "Gözler", "Eller", "Ayaklar"], a: 1 },
+    { q: "Uzun kulaklı, hızlı ayaklı, havucu çok sever.", options: ["Tavşan", "Kanguru", "Sincap", "Fare"], a: 0 },
+    { q: "Geceleri miyavlar, sütü görünce bayılır, farelerin korkulu rüyasıdır.", options: ["Köpek", "Kedi", "Baykuş", "Tilki"], a: 1 },
+    { q: "Kırmızı başlıklı beyaz benekli, ormanda yaşar şemsiye şekilli.", options: ["Çilek", "Mantar", "Uğurböceği", "Gül"], a: 1 },
+    { q: "Lunaparkta döner durur, en tepeden tüm şehri gördürür.", options: ["Atlıkarınca", "Dönme Dolap", "Hız Treni", "Salıncak"], a: 1 }
+];
+
+// --- 3. SHOP ITEMS (WEARABLE CAT ACCESSORIES) ---
+const SHOP_ITEMS = [
+    { id: 'none', name: 'Sade Mırnav', icon: '🐱', price: 0, desc: 'Doğal sevimlilik!' },
+    { id: 'cap', name: 'Pervaneli Şapka', icon: '🧢', price: 2, desc: 'Rengarenk lunapark şapkası!' },
+    { id: 'glasses', name: 'Yıldız Gözlük', icon: '🕶️', price: 3, desc: 'Çok havalı güneş gözlüğü!' },
+    { id: 'wizard', name: 'Sihirbaz Şapkası', icon: '🧙‍♂️', price: 5, desc: 'Yıldızlı sihirli şapka!' },
+    { id: 'pirate', name: 'Korsan Şapkası', icon: '🏴‍☠️', price: 7, desc: 'Macera seven kedilere!' },
+    { id: 'crown', name: 'Altın Kral Tacı', icon: '👑', price: 10, desc: 'Lunaparkın kralı ol!' }
+];
+
+// --- 4. GAME STATE & WORLD SETUP ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+canvas.width = width;
+canvas.height = height;
+
+const WORLD_WIDTH = 3600;
+const GROUND_Y_OFFSET = 110; // Distance from bottom of screen
+let groundY = height - GROUND_Y_OFFSET;
+
+const state = {
+    started: false,
+    coins: 0,
+    solvedRiddleIndices: new Set(),
+    availableRiddlePool: [],
+    ridesTaken: 0,
+    equippedItem: 'none',
+    ownedItems: new Set(['none']),
+    activeRiddle: null,
+    activeRideTarget: null,
+    nearbyRide: null,
+    // Riding animation state
+    riding: {
+        active: false,
+        rideId: null,
+        timer: 0,
+        duration: 4.5,
+        angle: 0
+    }
+};
+
+// Shuffle riddle pool initially
+function resetRiddlePool() {
+    state.availableRiddlePool = RIDDLES_BANK.map((_, idx) => idx);
+    for (let i = state.availableRiddlePool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.availableRiddlePool[i], state.availableRiddlePool[j]] = [state.availableRiddlePool[j], state.availableRiddlePool[i]];
+    }
+}
+resetRiddlePool();
+
+// Player Cat Object
+const cat = {
+    x: 240,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    width: 48,
+    height: 54,
+    speed: 340,
+    jumpForce: -640,
+    facing: 1, // 1 right, -1 left
+    onGround: false,
+    onLadder: false,
+    walkCycle: 0,
+    blinkTimer: 0,
+    isBlinking: false,
+    tailAngle: 0,
+    expression: 'happy' // happy, excited, riding
+};
+
+// Camera
+const camera = {
+    x: 0,
+    y: 0
+};
+
+// Input tracking
+const keys = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    jump: false
+};
+
+// Particles & Floating Texts
+let particles = [];
+let floatingTexts = [];
+let clouds = [];
+let balloons = [];
+let yarnCollectibles = [];
+
+// Platforms & Ladders (Relative to groundY)
+function getWorldGeometry() {
+    const g = groundY;
+    return {
+        platforms: [
+            // Rainbow Slide Tower Platforms
+            { x: 460, y: g - 130, w: 170, h: 18, color: '#fb7185' },
+            { x: 540, y: g - 260, w: 190, h: 20, color: '#f43f5e' }, // Top of slide!
+            // Mid-park Play Platforms
+            { x: 1120, y: g - 110, w: 150, h: 16, color: '#fbbf24' },
+            { x: 1320, y: g - 190, w: 160, h: 16, color: '#34d399' },
+            // Roller Coaster Station Platform
+            { x: 2440, y: g - 120, w: 220, h: 20, color: '#6366f1' },
+            // Giant Swing Platform
+            { x: 3120, y: g - 90, w: 200, h: 18, color: '#a855f7' }
+        ],
+        ladders: [
+            // Ladder 1 to mid slide
+            { x: 485, topY: g - 130, bottomY: g, w: 44, color: '#f59e0b' },
+            // Ladder 2 to top slide
+            { x: 565, topY: g - 260, bottomY: g - 130, w: 44, color: '#ec4899' },
+            // Ladder to Roller Coaster Station
+            { x: 2465, topY: g - 120, bottomY: g, w: 44, color: '#38bdf8' },
+            // Ladder to Swing
+            { x: 3140, topY: g - 90, bottomY: g, w: 44, color: '#c084fc' }
+        ],
+        rides: [
+            {
+                id: 'slide',
+                name: 'Gökkuşağı Kaydırağı',
+                icon: '🌈',
+                gateX: 675,
+                gateY: g - 260,
+                promptText: 'Bilmeceyi Çöz & Kay!',
+                color: '#f43f5e',
+                warpX: 585,
+                warpY: g - 320
+            },
+            {
+                id: 'carousel',
+                name: 'Sihirli Atlıkarınca',
+                icon: '🎠',
+                gateX: 1220,
+                gateY: g,
+                promptText: 'Bilmeceyi Çöz & Atlıkarıncaya Bin!',
+                color: '#f59e0b',
+                warpX: 1220,
+                warpY: g - 60
+            },
+            {
+                id: 'ferris',
+                name: 'Dev Dönme Dolap',
+                icon: '🎡',
+                gateX: 1860,
+                gateY: g,
+                promptText: 'Bilmeceyi Çöz & Dönme Dolaba Bin!',
+                color: '#10b981',
+                warpX: 1860,
+                warpY: g - 60
+            },
+            {
+                id: 'coaster',
+                name: 'Yıldız Hız Treni',
+                icon: '🎢',
+                gateX: 2590,
+                gateY: g - 120,
+                promptText: 'Bilmeceyi Çöz & Hız Trenine Bin!',
+                color: '#6366f1',
+                warpX: 2540,
+                warpY: g - 180
+            },
+            {
+                id: 'swing',
+                name: 'Bulut Salıncağı',
+                icon: '🚀',
+                gateX: 3250,
+                gateY: g - 90,
+                promptText: 'Bilmeceyi Çöz & Göklere Uç!',
+                color: '#a855f7',
+                warpX: 3210,
+                warpY: g - 150
+            }
+        ]
+    };
+}
+
+function initDecorations() {
+    clouds = [];
+    for (let i = 0; i < 16; i++) {
+        clouds.push({
+            x: i * 260 + Math.random() * 100,
+            y: 50 + Math.random() * 170,
+            scale: 0.7 + Math.random() * 0.7,
+            speed: 10 + Math.random() * 15
+        });
+    }
+
+    balloons = [];
+    const bColors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#c084fc', '#fb923c'];
+    for (let i = 0; i < 18; i++) {
+        balloons.push({
+            x: 150 + i * 195,
+            baseY: 160 + (i % 3) * 55,
+            color: bColors[i % bColors.length],
+            phase: Math.random() * Math.PI * 2
+        });
+    }
+
+    spawnYarnCollectibles();
+}
+
+function spawnYarnCollectibles() {
+    const g = groundY;
+    const spots = [
+        { x: 510, y: g - 165 },
+        { x: 1190, y: g - 145 },
+        { x: 1395, y: g - 225 },
+        { x: 1600, y: g - 45 },
+        { x: 2220, y: g - 45 },
+        { x: 2950, y: g - 45 }
+    ];
+    const colors = ['#f472b6', '#38bdf8', '#facc15', '#a78bfa', '#4ade80', '#fb923c'];
+    yarnCollectibles = spots.map((s, idx) => ({
+        x: s.x,
+        y: s.y,
+        color: colors[idx % colors.length],
+        collected: false,
+        respawnTimer: 0,
+        bob: idx * 0.9
+    }));
+}
+
+// --- 5. RESIZE HANDLER ---
+window.addEventListener('resize', () => {
+    const prevGround = groundY;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    groundY = height - GROUND_Y_OFFSET;
+    const diff = groundY - prevGround;
+    cat.y += diff;
+    yarnCollectibles.forEach(y => y.y += diff);
+});
+
+// --- 6. INPUT LISTENERS (KEYBOARD + TOUCH) ---
+window.addEventListener('keydown', (e) => {
+    if (!state.started) {
+        if (e.code === 'Enter' || e.code === 'Space') startGame();
+        return;
+    }
+    if (isModalOpen()) {
+        if (e.code === 'Escape') {
+            closeRiddleModal();
+            closeShop();
+            closeHelpModal();
+        }
+        return;
+    }
+
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        keys.up = true;
+        // If near a ride gate and not climbing a ladder, allow Up arrow to open gate if standing still or pressing E
+    }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+    if (e.code === 'Space') {
+        e.preventDefault();
+        keys.jump = true;
+    }
+    if ((e.code === 'KeyE' || e.code === 'Enter') && state.nearbyRide && !state.riding.active) {
+        triggerNearbyRide();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+    if (e.code === 'Space') keys.jump = false;
+});
+
+// Touch Controls Setup
+function bindTouchBtn(id, keyName) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const press = (e) => { e.preventDefault(); keys[keyName] = true; };
+    const release = (e) => { e.preventDefault(); keys[keyName] = false; };
+    el.addEventListener('touchstart', press, { passive: false });
+    el.addEventListener('touchend', release, { passive: false });
+    el.addEventListener('mousedown', press);
+    el.addEventListener('mouseup', release);
+    el.addEventListener('mouseleave', release);
+}
+bindTouchBtn('btn-left', 'left');
+bindTouchBtn('btn-right', 'right');
+bindTouchBtn('btn-up', 'up');
+bindTouchBtn('btn-jump', 'jump');
+
+// --- 7. GAME FLOW & UI FUNCTIONS ---
+function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    state.started = true;
+    cat.y = groundY - cat.height;
+    sfx.init();
+    sfx.playMeow();
+    sfx.startBGM();
+    showToast('Hoş geldin Mırnav! Oyuncaklara tırman ve bilmeceleri çöz! 🐾');
+}
+
+function toggleAudio() {
+    sfx.toggle();
+}
+
+function isModalOpen() {
+    return !document.getElementById('riddle-modal').classList.contains('hidden') ||
+           !document.getElementById('shop-modal').classList.contains('hidden') ||
+           !document.getElementById('help-modal').classList.contains('hidden');
+}
+
+function showHelpModal() {
+    document.getElementById('help-modal').classList.remove('hidden');
+}
+function closeHelpModal() {
+    document.getElementById('help-modal').classList.add('hidden');
+}
+
+let toastTimeout = null;
+function showToast(msg) {
+    const banner = document.getElementById('toast-banner');
+    document.getElementById('toast-text').textContent = msg;
+    banner.classList.remove('opacity-0', '-translate-y-4');
+    banner.classList.add('opacity-100', 'translate-y-0');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-4');
+    }, 3200);
+}
+
+function updateHUD() {
+    document.getElementById('coin-count').textContent = state.coins;
+    document.getElementById('riddle-count').textContent = state.solvedRiddleIndices.size;
+    document.getElementById('ride-count').textContent = state.ridesTaken;
+}
+
+function teleportToRide(rideId) {
+    if (state.riding.active || isModalOpen()) return;
+    const geo = getWorldGeometry();
+    const ride = geo.rides.find(r => r.id === rideId);
+    if (ride) {
+        spawnConfetti(cat.x, cat.y, 12);
+        cat.x = ride.warpX;
+        cat.y = ride.warpY;
+        cat.vx = 0;
+        cat.vy = 0;
+        sfx.playJump();
+        spawnConfetti(cat.x, cat.y, 15);
+    }
+}
+
+// --- 8. RIDDLE GATE LOGIC ---
+function getNextRiddleIndex() {
+    if (state.availableRiddlePool.length === 0) {
+        resetRiddlePool();
+    }
+    return state.availableRiddlePool[state.availableRiddlePool.length - 1];
+}
+
+function triggerNearbyRide() {
+    if (!state.nearbyRide || state.riding.active || isModalOpen()) return;
+    state.activeRideTarget = state.nearbyRide;
+
+    const rIdx = getNextRiddleIndex();
+    state.activeRiddle = { index: rIdx, data: RIDDLES_BANK[rIdx] };
+
+    // Populate Modal
+    document.getElementById('riddle-ride-badge').textContent = `${state.activeRideTarget.icon} ${state.activeRideTarget.name} Geçidi`;
+    document.getElementById('riddle-number').textContent = `Bilmece #${rIdx + 1}`;
+    document.getElementById('riddle-question').textContent = state.activeRiddle.data.q;
+
+    const fb = document.getElementById('riddle-feedback');
+    fb.classList.add('hidden');
+
+    const optContainer = document.getElementById('riddle-options');
+    optContainer.innerHTML = '';
+
+    const letters = ['A', 'B', 'C', 'D'];
+    state.activeRiddle.data.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'flash-btn-blue rounded-2xl p-3.5 text-left font-extrabold text-base sm:text-lg flex items-center gap-3 hover:brightness-110 transition';
+        btn.innerHTML = `<span class="w-8 h-8 rounded-full bg-white text-blue-700 flex items-center justify-center font-black shrink-0">${letters[idx]}</span> <span>${optText}</span>`;
+        btn.onclick = () => handleRiddleAnswer(idx, btn);
+        optContainer.appendChild(btn);
+    });
+
+    document.getElementById('riddle-modal').classList.remove('hidden');
+}
+
+function closeRiddleModal() {
+    document.getElementById('riddle-modal').classList.add('hidden');
+}
+
+function handleRiddleAnswer(selectedIdx, btnElement) {
+    const correctIdx = state.activeRiddle.data.a;
+    const fb = document.getElementById('riddle-feedback');
+    const allBtns = document.getElementById('riddle-options').querySelectorAll('button');
+
+    if (selectedIdx === correctIdx) {
+        // Disable buttons
+        allBtns.forEach(b => b.disabled = true);
+        btnElement.style.background = 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)';
+
+        fb.textContent = '🎉 DOĞRU BİLDİN! +1 Altın Kazandın! Eğlence Başlıyor!';
+        fb.className = 'mb-4 p-3 rounded-xl font-extrabold text-center text-base bg-emerald-100 text-emerald-800 border-2 border-emerald-400 block';
+
+        sfx.playCorrect();
+        setTimeout(() => sfx.playCoin(), 200);
+
+        // Award coin & mark solved
+        state.coins += 1;
+        state.solvedRiddleIndices.add(state.activeRiddle.index);
+        state.availableRiddlePool.pop(); // Remove solved riddle from current cycle
+        state.ridesTaken += 1;
+        updateHUD();
+
+        if (state.solvedRiddleIndices.size === 50) {
+            showToast('🏆 İNANILMAZ! 50 Bilmecenin Tamamını Çözdün! Bilmece Ustası Mırnav!');
+        }
+
+        // Launch the ride after brief celebration!
+        setTimeout(() => {
+            closeRiddleModal();
+            startRideExperience(state.activeRideTarget);
+        }, 1050);
+    } else {
+        sfx.playWrong();
+        btnElement.style.background = 'linear-gradient(180deg, #fb7185 0%, #e11d48 100%)';
+        btnElement.disabled = true;
+        fb.textContent = '🙈 Hımm, bu değil gibi! Tekrar dene bakalım!';
+        fb.className = 'mb-4 p-3 rounded-xl font-extrabold text-center text-base bg-rose-100 text-rose-800 border-2 border-rose-400 block';
+    }
+}
+
+// --- 9. RIDE ANIMATIONS & EXPERIENCES ---
+function startRideExperience(ride) {
+    state.riding.active = true;
+    state.riding.rideId = ride.id;
+    state.riding.timer = 0;
+    state.riding.angle = 0;
+    cat.expression = 'riding';
+
+    spawnConfetti(cat.x, cat.y - 30, 35);
+    addFloatingText(cat.x, cat.y - 60, '+1 🪙', '#f59e0b');
+
+    if (ride.id === 'slide') {
+        state.riding.duration = 2.6;
+        sfx.playSlideWhoosh();
+        sfx.playMeow();
+    } else if (ride.id === 'ferris') {
+        state.riding.duration = 5.2;
+        sfx.playMeow();
+    } else if (ride.id === 'carousel') {
+        state.riding.duration = 4.6;
+        sfx.playMeow();
+    } else if (ride.id === 'coaster') {
+        state.riding.duration = 4.2;
+        sfx.playSlideWhoosh();
+    } else if (ride.id === 'swing') {
+        state.riding.duration = 4.5;
+        sfx.playMeow();
+    }
+}
+
+function updateRiding(dt) {
+    const r = state.riding;
+    r.timer += dt;
+    const progress = Math.min(1, r.timer / r.duration);
+    const g = groundY;
+
+    // Emit sparkles continuously while riding
+    if (Math.random() < 0.45) {
+        spawnSparkle(cat.x + (Math.random() - 0.5) * 30, cat.y - 20 + (Math.random() - 0.5) * 30);
+    }
+
+    if (r.rideId === 'slide') {
+        // Rainbow slide curve from (690, g - 260) down to (1020, g)
+        const startX = 695;
+        const startY = g - 260;
+        const endX = 1030;
+        const endY = g;
+        // Smooth ease-in-out slide path with slight wave
+        const t = progress * progress * (3 - 2 * progress);
+        cat.x = startX + (endX - startX) * t;
+        cat.y = startY + (endY - startY) * Math.pow(t, 1.15) - Math.sin(t * Math.PI) * 18 - cat.height;
+        cat.facing = 1;
+    } else if (r.rideId === 'carousel') {
+        // Merry-go-round horse bobbing back and forth
+        const centerX = 1350;
+        const radius = 115;
+        const theta = progress * Math.PI * 4;
+        cat.x = centerX + Math.sin(theta) * radius;
+        cat.y = g - 75 - Math.abs(Math.cos(theta * 2)) * 28 - cat.height;
+        cat.facing = Math.cos(theta) >= 0 ? 1 : -1;
+    } else if (r.rideId === 'ferris') {
+        // Giant Ferris wheel full 360 rotation
+        const wheelX = 1980;
+        const wheelY = g - 230;
+        const wheelR = 165;
+        const angle = Math.PI / 2 - progress * Math.PI * 2; // Start at bottom (PI/2) and go full circle
+        cat.x = wheelX + Math.cos(angle) * wheelR;
+        cat.y = wheelY + Math.sin(angle) * wheelR - cat.height * 0.5;
+    } else if (r.rideId === 'coaster') {
+        // Roller coaster track from 2610 to 3060 with two thrilling hills!
+        const startX = 2610;
+        const span = 440;
+        cat.x = startX + progress * span;
+        const hill1 = Math.sin(progress * Math.PI * 3) * 85;
+        const baseSlope = (1 - progress) * 120;
+        cat.y = g - 35 - baseSlope - Math.max(-25, hill1) - cat.height;
+        cat.facing = 1;
+    } else if (r.rideId === 'swing') {
+        // Giant pendulum swing
+        const pivotX = 3350;
+        const pivotY = g - 310;
+        const ropeLen = 210;
+        const swingAngle = Math.sin(progress * Math.PI * 5) * 1.05 * Math.sin(progress * Math.PI);
+        cat.x = pivotX + Math.sin(swingAngle) * ropeLen;
+        cat.y = pivotY + Math.cos(swingAngle) * ropeLen - cat.height * 0.6;
+        cat.facing = Math.cos(progress * Math.PI * 5) >= 0 ? 1 : -1;
+    }
+
+    if (progress >= 1) {
+        // Finish Ride!
+        r.active = false;
+        cat.expression = 'happy';
+        cat.vy = -260; // Little joyful hop off the ride!
+        cat.onGround = false;
+        sfx.playMeow();
+        spawnConfetti(cat.x, cat.y, 25);
+        showToast('Harika bir turdu! Sıradaki oyuncağa koş! 🎡');
+    }
+}
+
+// --- 10. SHOP SYSTEM ---
+function openShop() {
+    document.getElementById('shop-coin-display').textContent = state.coins;
+    const grid = document.getElementById('shop-items-grid');
+    grid.innerHTML = '';
+
+    SHOP_ITEMS.forEach(item => {
+        const owned = state.ownedItems.has(item.id);
+        const equipped = state.equippedItem === item.id;
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border-4 flex flex-col items-center text-center justify-between transition ${
+            equipped ? 'bg-amber-100 border-amber-500 shadow-md' : 'bg-white border-amber-200'
+        }`;
+
+        let btnHtml = '';
+        if (equipped) {
+            btnHtml = `<button disabled class="w-full py-1.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs">✓ Takılı</button>`;
+        } else if (owned) {
+            btnHtml = `<button onclick="equipItem('${item.id}')" class="w-full py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs cursor-pointer">Tak</button>`;
+        } else {
+            const canAfford = state.coins >= item.price;
+            btnHtml = `<button onclick="buyItem('${item.id}')" class="w-full py-1.5 rounded-xl ${
+                canAfford ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+            } font-extrabold text-xs">🪙 ${item.price} Altın</button>`;
+        }
+
+        card.innerHTML = `
+            <div class="text-4xl mb-1">${item.icon}</div>
+            <div class="font-black text-slate-800 text-sm">${item.name}</div>
+            <div class="text-[11px] text-slate-500 font-semibold mb-2.5">${item.desc}</div>
+            ${btnHtml}
+        `;
+        grid.appendChild(card);
+    });
+
+    document.getElementById('shop-modal').classList.remove('hidden');
+}
+
+function closeShop() {
+    document.getElementById('shop-modal').classList.add('hidden');
+}
+
+function buyItem(itemId) {
+    const item = SHOP_ITEMS.find(i => i.id === itemId);
+    if (!item || state.coins < item.price) {
+        sfx.playWrong();
+        showToast('Yeterli altının yok! Bilmece çözerek altın kazan! 🪙');
+        return;
+    }
+    state.coins -= item.price;
+    state.ownedItems.add(item.id);
+    state.equippedItem = item.id;
+    sfx.playCoin();
+    sfx.playMeow();
+    updateHUD();
+    openShop(); // Refresh UI
+    spawnConfetti(cat.x, cat.y - 30, 20);
+    showToast(`${item.name} satın alındı ve takıldı! ✨`);
+}
+
+function equipItem(itemId) {
+    state.equippedItem = itemId;
+    sfx.playJump();
+    openShop();
+}
+
+// --- 11. PARTICLES & FLOATING TEXT ---
+function spawnConfetti(x, y, count = 20) {
+    const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7', '#fb923c'];
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 320,
+            vy: -120 - Math.random() * 260,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 0.9 + Math.random() * 0.6,
+            maxLife: 1.5,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 10
+        });
+    }
+}
+
+function spawnSparkle(x, y) {
+    particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 60,
+        vy: -40 - Math.random() * 60,
+        size: 4 + Math.random() * 4,
+        color: '#fef08a',
+        life: 0.55,
+        maxLife: 0.55,
+        rot: 0,
+        vRot: 4
+    });
+}
+
+function addFloatingText(x, y, text, color = '#ffffff') {
+    floatingTexts.push({ x, y, text, color, life: 1.2 });
+}
+
+// --- 12. PHYSICS & UPDATE LOOP ---
+function update(dt) {
+    if (!state.started) return;
+
+    const geo = getWorldGeometry();
+
+    // Update clouds
+    clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > WORLD_WIDTH + 200) c.x = -200;
+    });
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 480 * dt;
+        p.rot += p.vRot * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 45 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Cat blinking & tail animation
+    cat.tailAngle += dt * 5;
+    cat.blinkTimer += dt;
+    if (cat.blinkTimer > 3.2) {
+        cat.isBlinking = true;
+        if (cat.blinkTimer > 3.38) {
+            cat.isBlinking = false;
+            cat.blinkTimer = 0;
+        }
+    }
+
+    // If riding an attraction, override regular platforming
+    if (state.riding.active) {
+        updateRiding(dt);
+        updateCamera(dt);
+        document.getElementById('interact-prompt').classList.add('hidden');
+        return;
+    }
+
+    // Pause player movement when modal is open
+    if (isModalOpen()) return;
+
+    // Horizontal Movement
+    if (keys.left) {
+        cat.vx = -cat.speed;
+        cat.facing = -1;
+        cat.walkCycle += dt * 14;
+    } else if (keys.right) {
+        cat.vx = cat.speed;
+        cat.facing = 1;
+        cat.walkCycle += dt * 14;
+    } else {
+        cat.vx *= 0.78;
+        if (Math.abs(cat.vx) < 8) cat.vx = 0;
+    }
+
+    // Ladder detection
+    const catCenterX = cat.x;
+    const catBottomY = cat.y + cat.height;
+    let touchingLadder = null;
+    for (const lad of geo.ladders) {
+        if (Math.abs(catCenterX - (lad.x + lad.w / 2)) < 26 &&
+            catBottomY >= lad.topY - 8 && catBottomY <= lad.bottomY + 12) {
+            touchingLadder = lad;
+            break;
+        }
+    }
+
+    if (touchingLadder && (keys.up || keys.down)) {
+        cat.onLadder = true;
+        cat.onGround = false;
+        cat.vy = 0;
+        if (keys.up) {
+            cat.y -= 210 * dt;
+            cat.walkCycle += dt * 12;
+        }
+        if (keys.down) {
+            cat.y += 210 * dt;
+            cat.walkCycle += dt * 12;
+        }
+        // Snap gently towards ladder center
+        cat.x += ((touchingLadder.x + touchingLadder.w / 2) - cat.x) * 8 * dt;
+    } else {
+        if (!touchingLadder) cat.onLadder = false;
+    }
+
+    // Jumping
+    if ((keys.jump || (keys.up && !touchingLadder)) && cat.onGround) {
+        cat.vy = cat.jumpForce;
+        cat.onGround = false;
+        cat.onLadder = false;
+        sfx.playJump();
+        spawnSparkle(cat.x, cat.y + cat.height);
+    }
+
+    // Apply Gravity if not actively climbing
+    if (!cat.onLadder) {
+        cat.vy += 1550 * dt; // Gravity
+    }
+
+    const prevBottom = cat.y + cat.height;
+    cat.x += cat.vx * dt;
+    cat.y += cat.vy * dt;
+
+    // World Bounds
+    if (cat.x < 45) cat.x = 45;
+    if (cat.x > WORLD_WIDTH - 45) cat.x = WORLD_WIDTH - 45;
+
+    // Ground & One-Way Platform Collisions
+    cat.onGround = false;
+    if (cat.y + cat.height >= groundY) {
+        cat.y = groundY - cat.height;
+        cat.vy = 0;
+        cat.onGround = true;
+        cat.onLadder = false;
+    }
+
+    if (cat.vy >= 0 && !keys.down) {
+        for (const plat of geo.platforms) {
+            if (cat.x + 14 > plat.x && cat.x - 14 < plat.x + plat.w) {
+                if (prevBottom <= plat.y + 10 && cat.y + cat.height >= plat.y) {
+                    cat.y = plat.y - cat.height;
+                    cat.vy = 0;
+                    cat.onGround = true;
+                    cat.onLadder = false;
+                }
+            }
+        }
+    }
+
+    // Collect Yarn Balls around the park
+    yarnCollectibles.forEach(yarn => {
+        if (yarn.collected) {
+            yarn.respawnTimer -= dt;
+            if (yarn.respawnTimer <= 0) yarn.collected = false;
+            return;
+        }
+        yarn.bob += dt * 4;
+        const dx = cat.x - yarn.x;
+        const dy = (cat.y + cat.height / 2) - yarn.y;
+        if (Math.hypot(dx, dy) < 38) {
+            yarn.collected = true;
+            yarn.respawnTimer = 18; // Respawns after 18s so fun never stops!
+            state.coins += 1;
+            updateHUD();
+            sfx.playCoin();
+            spawnConfetti(yarn.x, yarn.y, 14);
+            addFloatingText(yarn.x, yarn.y - 20, '+1 🧶 Altın!', '#fbbf24');
+        }
+    });
+
+    // Check Proximity to Ride Gates
+    let foundRide = null;
+    for (const ride of geo.rides) {
+        const dx = Math.abs(cat.x - ride.gateX);
+        const dy = Math.abs((cat.y + cat.height) - ride.gateY);
+        if (dx < 58 && dy < 55) {
+            foundRide = ride;
+            break;
+        }
+    }
+    state.nearbyRide = foundRide;
+
+    const promptDiv = document.getElementById('interact-prompt');
+    if (foundRide) {
+        document.getElementById('interact-icon').textContent = foundRide.icon;
+        document.getElementById('interact-label').textContent = foundRide.promptText;
+        promptDiv.classList.remove('hidden');
+    } else {
+        promptDiv.classList.add('hidden');
+    }
+
+    updateCamera(dt);
+}
+
+function updateCamera(dt) {
+    const targetCamX = cat.x - width * 0.42;
+    const clampedX = Math.max(0, Math.min(WORLD_WIDTH - width, targetCamX));
+    camera.x += (clampedX - camera.x) * Math.min(1, dt * 7);
+}
+
+// --- 13. RENDERING (VIBRANT FLASH VECTOR ART STYLE) ---
+function draw() {
+    ctx.clearRect(0, 0, width, height);
+
+    // 1. Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, '#0ea5e9');
+    skyGrad.addColorStop(0.55, '#7dd3fc');
+    skyGrad.addColorStop(1, '#fef08a');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Sun with cheerful rays
+    const sunX = width - 130;
+    const sunY = 105;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.rotate(performance.now() * 0.00025);
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+    for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-14, -140);
+        ctx.lineTo(14, -140);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // 2. Parallax Distant Hills
+    drawHills(0.25, '#86efac', 145, 0);
+    drawHills(0.45, '#4ade80', 95, 220);
+
+    // 3. Clouds (Parallax 0.5)
+    clouds.forEach(c => {
+        const screenX = c.x - camera.x * 0.5;
+        if (screenX < -150 || screenX > width + 150) return;
+        drawCloud(screenX, c.y, c.scale);
+    });
+
+    // Begin World Space Transform
+    ctx.save();
+    ctx.translate(-camera.x, 0);
+
+    // 4. Decorative Bunting Flags & Floating Balloons
+    drawBuntingFlags();
+    drawBalloons();
+
+    // 5. Park Scenery (Trees, Candy Stalls, Park Sign)
+    drawParkScenery();
+
+    // 6. Interactive Attractions (Background Structures)
+    drawRainbowSlide();
+    drawCarousel();
+    drawFerrisWheel();
+    drawRollerCoaster();
+    drawGiantSwing();
+
+    // 7. Platforms & Ladders
+    const geo = getWorldGeometry();
+    geo.ladders.forEach(drawLadder);
+    geo.platforms.forEach(drawPlatform);
+
+    // 8. Ride Entrance Riddle Gates
+    geo.rides.forEach(ride => drawRiddleGate(ride, state.nearbyRide && state.nearbyRide.id === ride.id));
+
+    // 9. Collectible Yarn Balls
+    yarnCollectibles.forEach(drawYarnBall);
+
+    // 10. Ground & Checkerboard Carnival Border
+    drawGround();
+
+    // 11. Player Cat Character ("Mırnav")
+    drawCat(cat.x, cat.y, cat.facing);
+
+    // 12. Particles & Floating Score Popups
+    drawParticles();
+    drawFloatingTexts();
+
+    ctx.restore();
+}
+
+function drawHills(parallax, color, hillHeight, offset) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    for (let sx = -100; sx <= width + 200; sx += 40) {
+        const wx = sx + camera.x * parallax + offset;
+        const hy = groundY - hillHeight - Math.sin(wx * 0.0035) * 45 - Math.cos(wx * 0.008) * 20;
+        ctx.lineTo(sx, hy);
+    }
+    ctx.lineTo(width + 200, groundY);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function drawCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.arc(26, -8, 34, 0, Math.PI * 2);
+    ctx.arc(56, 0, 26, 0, Math.PI * 2);
+    ctx.arc(28, 10, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawBuntingFlags() {
+    const flagColors = ['#f43f5e', '#facc15', '#38bdf8', '#a855f7', '#4ade80'];
+    const poles = [140, 440, 1080, 1580, 2320, 2850, 3480];
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#78350f';
+
+    for (let i = 0; i < poles.length - 1; i++) {
+        const x1 = poles[i];
+        const x2 = poles[i + 1];
+        const topY = groundY - 210;
+
+        // Poles
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(x1 - 4, topY, 8, 210);
+        ctx.fillRect(x2 - 4, topY, 8, 210);
+
+        // String & Pennants
+        const steps = 10;
+        for (let s = 0; s < steps; s++) {
+            const t1 = s / steps;
+            const t2 = (s + 1) / steps;
+            const fx1 = x1 + (x2 - x1) * t1;
+            const fx2 = x1 + (x2 - x1) * t2;
+            const fy1 = topY + Math.sin(t1 * Math.PI) * 32;
+            const fy2 = topY + Math.sin(t2 * Math.PI) * 32;
+
+            ctx.fillStyle = flagColors[(i + s) % flagColors.length];
+            ctx.beginPath();
+            ctx.moveTo(fx1, fy1);
+            ctx.lineTo(fx2, fy2);
+            ctx.lineTo((fx1 + fx2) / 2, (fy1 + fy2) / 2 + 22);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+}
+
+function drawBalloons() {
+    const now = performance.now() * 0.002;
+    balloons.forEach(b => {
+        const bx = b.x + Math.sin(now + b.phase) * 8;
+        const by = b.baseY + Math.cos(now * 1.2 + b.phase) * 10;
+        // String
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + 22);
+        ctx.quadraticCurveTo(bx + 6, by + 55, bx, by + 90);
+        ctx.stroke();
+
+        // Balloon body
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 17, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Shine
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(bx - 5, by - 7, 4, 7, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function drawParkScenery() {
+    const g = groundY;
+    // Welcome Banner Arch at Spawn (x: 240)
+    ctx.fillStyle = '#e11d48';
+    ctx.fillRect(160, g - 175, 14, 175);
+    ctx.fillRect(310, g - 175, 14, 175);
+    ctx.fillStyle = '#fbbf24';
+    roundRect(ctx, 145, g - 205, 195, 44, 14, true, true, '#ffffff', 4);
+    ctx.fillStyle = '#78350f';
+    ctx.font = '900 17px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎪 MIRNAV LUNAPARK', 242, g - 177);
+
+    // Cute Cotton Candy / Popcorn Kiosk at x: 1620
+    roundRect(ctx, 1560, g - 95, 120, 95, 10, true, true, '#ffffff', 3);
+    // Striped Awning
+    for (let s = 0; s < 6; s++) {
+        ctx.fillStyle = s % 2 === 0 ? '#ec4899' : '#ffffff';
+        ctx.fillRect(1552 + s * 22.6, g - 122, 22.6, 28);
+    }
+    ctx.fillStyle = '#9d174d';
+    ctx.font = '800 13px Fredoka, sans-serif';
+    ctx.fillText('PAMUK ŞEKER', 1620, g - 68);
+
+    // Stylized Cartoon Trees
+    const treePositions = [90, 1080, 1510, 2320, 2920, 3490];
+    treePositions.forEach(tx => {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(tx - 10, g - 85, 20, 85);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(tx, g - 105, 42, 0, Math.PI * 2);
+        ctx.arc(tx - 26, g - 85, 30, 0, Math.PI * 2);
+        ctx.arc(tx + 26, g - 85, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    });
+}
+
+// --- ATTRACTION 1: RAINBOW SLIDE (GÖKKUŞAĞI KAYDIRAĞI) ---
+function drawRainbowSlide() {
+    const g = groundY;
+    // Support pillars
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(475, g - 130, 12, 130);
+    ctx.fillRect(610, g - 260, 14, 260);
+    ctx.fillRect(705, g - 260, 14, 260);
+
+    // Rainbow Slide Chute from (710, g - 255) to (1040, g)
+    const rainbow = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+    rainbow.forEach((col, idx) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(712, g - 254 + idx * 7);
+        ctx.bezierCurveTo(830, g - 245 + idx * 7, 890, g - 20 + idx * 7, 1040, g - 38 + idx * 7);
+        ctx.stroke();
+    });
+
+    // Slide Side Guardrail
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(712, g - 262);
+    ctx.bezierCurveTo(830, g - 253, 890, g - 28, 1040, g - 46);
+    ctx.stroke();
+}
+
+// --- ATTRACTION 2: CAROUSEL (ATLIKARINCA) ---
+function drawCarousel() {
+    const g = groundY;
+    const cx = 1350;
+    const w = 230;
+    const now = performance.now() * 0.003;
+
+    // Base platform
+    ctx.fillStyle = '#f59e0b';
+    roundRect(ctx, cx - w / 2, g - 24, w, 24, 8, true, true, '#ffffff', 3);
+
+    // Golden Poles & Animated Horses
+    const horseColors = ['#ffffff', '#fbcfe8', '#bae6fd', '#fef08a'];
+    for (let i = 0; i < 4; i++) {
+        const hx = cx - 80 + i * 53;
+        const bob = Math.sin(now + i * 1.5) * 14;
+        // Brass pole
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(hx - 3, g - 175, 6, 152);
+
+        // Cute Horse Silhouette
+        const hy = g - 78 + bob;
+        ctx.fillStyle = horseColors[i];
+        roundRect(ctx, hx - 16, hy - 12, 32, 20, 9, true, true, '#f43f5e', 2.5);
+        // Horse head
+        ctx.beginPath();
+        ctx.arc(hx + 14, hy - 16, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    // Circus Canopy Top
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2 - 12, g - 175);
+    ctx.lineTo(cx, g - 245);
+    ctx.lineTo(cx + w / 2 + 12, g - 175);
+    ctx.closePath();
+    ctx.fillStyle = '#f43f5e';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Flag on top
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(cx, g - 250, 9, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// --- ATTRACTION 3: FERRIS WHEEL (DÖNME DOLAP) ---
+function drawFerrisWheel() {
+    const g = groundY;
+    const wx = 1980;
+    const wy = g - 230;
+    const radius = 165;
+    const spin = performance.now() * 0.00055;
+
+    // A-Frame Support Legs
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(wx - 115, g);
+    ctx.lineTo(wx, wy);
+    ctx.lineTo(wx + 115, g);
+    ctx.stroke();
+
+    // Outer Rim
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(wx, wy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(wx, wy, radius - 14, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Spokes & Cabins
+    const cabinColors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#fb923c', '#ec4899', '#4ade80', '#6366f1'];
+    for (let i = 0; i < 8; i++) {
+        const ang = spin + (i * Math.PI * 2) / 8;
+        const cx = wx + Math.cos(ang) * radius;
+        const cy = wy + Math.sin(ang) * radius;
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+
+        // Hanging Gondola Cabin
+        ctx.fillStyle = cabinColors[i];
+        roundRect(ctx, cx - 18, cy - 6, 36, 26, 8, true, true, '#ffffff', 2.5);
+    }
+
+    // Center Hub
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(wx, wy, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+}
+
+// --- ATTRACTION 4: ROLLER COASTER (HIZ TRENİ) ---
+function drawRollerCoaster() {
+    const g = groundY;
+    // Track path from 2600 to 3060
+    ctx.strokeStyle = '#4f46e5';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(2600, g - 120);
+    ctx.bezierCurveTo(2720, g - 250, 2790, g - 20, 2890, g - 175);
+    ctx.bezierCurveTo(2960, g - 240, 3010, g - 35, 3070, g - 35);
+    ctx.stroke();
+
+    // Track ties / supports
+    ctx.strokeStyle = '#a5b4fc';
+    ctx.lineWidth = 4;
+    for (let sx = 2640; sx <= 3040; sx += 55) {
+        ctx.beginPath();
+        ctx.moveTo(sx, g);
+        ctx.lineTo(sx, g - 135);
+        ctx.stroke();
+    }
+
+    // Decorative Coaster Cart parked on track when not riding
+    if (!state.riding.active || state.riding.rideId !== 'coaster') {
+        ctx.fillStyle = '#f43f5e';
+        roundRect(ctx, 2602, g - 144, 42, 22, 8, true, true, '#ffffff', 3);
+    }
+}
+
+// --- ATTRACTION 5: GIANT CLOUD SWING (BULUT SALINCAĞI) ---
+function drawGiantSwing() {
+    const g = groundY;
+    const pivotX = 3350;
+    const pivotY = g - 310;
+
+    // Tall Tower Frame
+    ctx.strokeStyle = '#9333ea';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(pivotX - 75, g);
+    ctx.lineTo(pivotX, pivotY);
+    ctx.lineTo(pivotX + 75, g);
+    ctx.stroke();
+
+    // Top Star Ornament
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swing Rope & Seat
+    let swingAngle = Math.sin(performance.now() * 0.002) * 0.25;
+    if (state.riding.active && state.riding.rideId === 'swing') {
+        const progress = Math.min(1, state.riding.timer / state.riding.duration);
+        swingAngle = Math.sin(progress * Math.PI * 5) * 1.05 * Math.sin(progress * Math.PI);
+    }
+    const seatX = pivotX + Math.sin(swingAngle) * 210;
+    const seatY = pivotY + Math.cos(swingAngle) * 210;
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(seatX, seatY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ec4899';
+    roundRect(ctx, seatX - 24, seatY - 6, 48, 16, 8, true, true, '#ffffff', 3);
+}
+
+// --- PLATFORMS, LADDERS & RIDDLE GATES ---
+function drawLadder(lad) {
+    ctx.strokeStyle = lad.color;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    // Side rails
+    ctx.beginPath();
+    ctx.moveTo(lad.x, lad.topY);
+    ctx.lineTo(lad.x, lad.bottomY);
+    ctx.moveTo(lad.x + lad.w, lad.topY);
+    ctx.lineTo(lad.x + lad.w, lad.bottomY);
+    ctx.stroke();
+
+    // Rungs
+    ctx.lineWidth = 4;
+    for (let y = lad.topY + 18; y < lad.bottomY; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(lad.x, y);
+        ctx.lineTo(lad.x + lad.w, y);
+        ctx.stroke();
+    }
+}
+
+function drawPlatform(plat) {
+    roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 9, true, true, '#ffffff', 3, plat.color);
+}
+
+function drawRiddleGate(ride, isNearby) {
+    const gx = ride.gateX;
+    const gy = ride.gateY;
+    const pulse = Math.sin(performance.now() * 0.006) * 4;
+
+    // Glowing Gate Archway
+    ctx.save();
+    if (isNearby) {
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 18;
+    }
+
+    ctx.strokeStyle = isNearby ? '#facc15' : ride.color;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(gx, gy - 46, 26, Math.PI, 0);
+    ctx.lineTo(gx + 26, gy);
+    ctx.moveTo(gx - 26, gy - 46);
+    ctx.lineTo(gx - 26, gy);
+    ctx.stroke();
+
+    // Floating Question / Ticket Badge above gate
+    const badgeY = gy - 92 + pulse;
+    ctx.fillStyle = isNearby ? '#facc15' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(gx, badgeY, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ride.color;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '900 18px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', gx, badgeY + 1);
+    ctx.restore();
+}
+
+function drawYarnBall(yarn) {
+    if (yarn.collected) return;
+    const y = yarn.y + Math.sin(yarn.bob) * 6;
+    ctx.save();
+    ctx.translate(yarn.x, y);
+    ctx.fillStyle = yarn.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Yarn criss-cross lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-3, -2, 10, 0.2, 2.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4, 3, 9, 3.1, 5.2);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawGround() {
+    const g = groundY;
+    // Grass top strip
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(0, g, WORLD_WIDTH, 18);
+
+    // Colorful Carnival Walkway Tiles
+    const tileW = 48;
+    for (let x = 0; x < WORLD_WIDTH; x += tileW) {
+        const idx = Math.floor(x / tileW);
+        ctx.fillStyle = idx % 2 === 0 ? '#fde68a' : '#fed7aa';
+        ctx.fillRect(x, g + 18, tileW, height - g - 18);
+    }
+
+    // Top crisp grass border line
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, g);
+    ctx.lineTo(WORLD_WIDTH, g);
+    ctx.stroke();
+}
+
+// --- 14. ADORABLE ANIMATED CAT RENDERER ---
+function drawCat(x, y, facing) {
+    ctx.save();
+    ctx.translate(x, y + cat.height / 2);
+
+    // Ground shadow
+    if (cat.onGround) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(0, cat.height / 2, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.scale(facing, 1);
+
+    const walkBob = cat.onGround && Math.abs(cat.vx) > 10 ? Math.abs(Math.sin(cat.walkCycle)) * 4 : 0;
+    ctx.translate(0, -walkBob);
+
+    // Wagging Tail
+    ctx.save();
+    ctx.translate(-14, 10);
+    ctx.rotate(Math.sin(cat.tailAngle) * 0.35);
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-18, -10, -14, -24);
+    ctx.stroke();
+    ctx.restore();
+
+    // Cute Paws (Animated when walking)
+    const legSwing = cat.onGround && Math.abs(cat.vx) > 10 ? Math.sin(cat.walkCycle) * 7 : 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 2.5;
+    // Back paw
+    roundRect(ctx, -12 - legSwing, 15, 11, 12, 5, true, true, '#9a3412', 2);
+    // Front paw
+    roundRect(ctx, 4 + legSwing, 15, 11, 12, 5, true, true, '#9a3412', 2);
+
+    // Plump Ginger Cat Body
+    ctx.fillStyle = '#fb923c';
+    roundRect(ctx, -17, -4, 34, 24, 12, true, true, '#9a3412', 3);
+    // Cream Belly Patch
+    ctx.fillStyle = '#ffedd5';
+    ctx.beginPath();
+    ctx.ellipse(4, 9, 10, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cat Head
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.ellipse(2, -16, 21, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Pointy Ears
+    // Left Ear
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(-15, -26);
+    ctx.lineTo(-19, -43);
+    ctx.lineTo(-3, -32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fda4af';
+    ctx.beginPath();
+    ctx.moveTo(-13, -28);
+    ctx.lineTo(-16, -38);
+    ctx.lineTo(-6, -31);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right Ear
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(6, -32);
+    ctx.lineTo(17, -43);
+    ctx.lineTo(19, -25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fda4af';
+    ctx.beginPath();
+    ctx.moveTo(8, -31);
+    ctx.lineTo(15, -38);
+    ctx.lineTo(16, -27);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tabby Forehead Stripes
+    ctx.fillStyle = '#c2410c';
+    roundRect(ctx, -1, -33, 4, 8, 2, true, false);
+    roundRect(ctx, 5, -32, 3, 6, 1.5, true, false);
+
+    // Expressive Eyes
+    if (cat.expression === 'riding') {
+        // Joyful ^ ^ eyes!
+        ctx.strokeStyle = '#431407';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-3, -16, 4.5, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(12, -16, 4.5, Math.PI, 0);
+        ctx.stroke();
+    } else if (cat.isBlinking) {
+        ctx.strokeStyle = '#431407';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-7, -16);
+        ctx.lineTo(1, -16);
+        ctx.moveTo(8, -16);
+        ctx.lineTo(16, -16);
+        ctx.stroke();
+    } else {
+        // Big Shiny Anime/Flash Eyes
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-3, -16, 4.2, 0, Math.PI * 2);
+        ctx.arc(12, -16, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Eye sparkles
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-4.2, -17.5, 1.6, 0, Math.PI * 2);
+        ctx.arc(10.8, -17.5, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Rosy Cheeks
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-8, -11, 4, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(17, -11, 4, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pink Nose & Cute Mouth
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(5, -12, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#431407';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(2.5, -9, 2.5, 0, Math.PI);
+    ctx.arc(7.5, -9, 2.5, 0, Math.PI);
+    ctx.stroke();
+
+    // Whiskers
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(16, -13); ctx.lineTo(26, -15);
+    ctx.moveTo(16, -10); ctx.lineTo(26, -9);
+    ctx.moveTo(-10, -13); ctx.lineTo(-20, -15);
+    ctx.moveTo(-10, -10); ctx.lineTo(-20, -9);
+    ctx.stroke();
+
+    // Equipped Accessory Rendering
+    drawEquippedAccessory(state.equippedItem);
+
+    ctx.restore();
+}
+
+function drawEquippedAccessory(itemId) {
+    if (itemId === 'crown') {
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -33);
+        ctx.lineTo(-12, -47);
+        ctx.lineTo(-4, -39);
+        ctx.lineTo(2, -49);
+        ctx.lineTo(8, -39);
+        ctx.lineTo(14, -47);
+        ctx.lineTo(12, -33);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else if (itemId === 'glasses') {
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, -9, -21, 11, 8, 3, true, true, '#38bdf8', 2);
+        roundRect(ctx, 6, -21, 11, 8, 3, true, true, '#38bdf8', 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(2, -17);
+        ctx.lineTo(6, -17);
+        ctx.stroke();
+    } else if (itemId === 'cap') {
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(2, -31, 14, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(2, -33, 20, 4);
+        // Propeller
+        ctx.fillStyle = '#f43f5e';
+        const spinW = Math.sin(performance.now() * 0.025) * 12;
+        ctx.fillRect(2 - spinW, -48, spinW * 2, 3);
+    } else if (itemId === 'wizard') {
+        ctx.fillStyle = '#7e22ce';
+        ctx.beginPath();
+        ctx.moveTo(-16, -32);
+        ctx.lineTo(2, -62);
+        ctx.lineTo(18, -32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-18, -34, 38, 5);
+    } else if (itemId === 'pirate') {
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(-18, -31);
+        ctx.quadraticCurveTo(2, -52, 20, -31);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(3, -38, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawParticles() {
+    particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+    });
+}
+
+function drawFloatingTexts() {
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life);
+        ctx.font = '900 20px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+// Helper for crisp rounded rectangles
+function roundRect(ctx, x, y, w, h, r, fill, stroke, strokeColor = '#ffffff', lineWidth = 2, fillColor = null) {
+    if (fillColor) ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+    }
+}
+
+// --- 15. MAIN GAME LOOP ---
+let lastTime = 0;
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function() {
+    initDecorations();
+    cat.y = groundY - cat.height;
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
