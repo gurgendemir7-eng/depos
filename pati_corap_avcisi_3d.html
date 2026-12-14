@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pati & Çorap Avcısı 3D - Flash Nostalji</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: #2b1d42;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Flash Oyun Nostalji Butonları */
+        .flash-btn {
+            background: linear-gradient(180deg, #ff9f1c 0%, #ffbf69 45%, #e76f51 55%, #d64933 100%);
+            border: 4px solid #fff;
+            border-radius: 999px;
+            box-shadow: 0 6px 0 #9e2a2b, 0 12px 20px rgba(0,0,0,0.4);
+            color: #fff;
+            text-shadow: 2px 2px 0 #7f1d1d;
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+            cursor: pointer;
+        }
+        .flash-btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #9e2a2b, 0 15px 25px rgba(0,0,0,0.45);
+        }
+        .flash-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9e2a2b, 0 5px 10px rgba(0,0,0,0.4);
+        }
+
+        .flash-btn-blue {
+            background: linear-gradient(180deg, #4cc9f0 0%, #90e0ef 45%, #0096c7 55%, #0077b6 100%);
+            box-shadow: 0 5px 0 #023e8a, 0 10px 15px rgba(0,0,0,0.35);
+            text-shadow: 1.5px 1.5px 0 #03045e;
+        }
+        .flash-btn-blue:hover {
+            box-shadow: 0 7px 0 #023e8a, 0 12px 20px rgba(0,0,0,0.4);
+        }
+        .flash-btn-blue:active {
+            box-shadow: 0 2px 0 #023e8a, 0 4px 8px rgba(0,0,0,0.35);
+        }
+
+        /* Glass / Cartoon Panel */
+        .cartoon-panel {
+            background: rgba(255, 255, 255, 0.92);
+            border: 4px solid #4a2c6b;
+            border-radius: 24px;
+            box-shadow: 0 8px 0 #4a2c6b, 0 15px 30px rgba(0,0,0,0.3);
+        }
+
+        /* Pop-up Animasyonu */
+        @keyframes popBounce {
+            0% { transform: scale(0.4) rotate(-4deg); opacity: 0; }
+            70% { transform: scale(1.05) rotate(1deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popBounce 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.5s ease-in-out infinite;
+        }
+
+        /* Mobil Kontroller */
+        .touch-pad {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Three.js Canvas buraya eklenecek -->
+
+    <!-- ÜST HUD (Oyun Sırasında Görünür) -->
+    <div id="hud" class="hidden absolute top-0 left-0 w-full p-3 sm:p-4 pointer-events-none flex flex-col sm:flex-row justify-between items-start gap-3 z-10">
+        
+        <!-- Sol Üst: Skor ve Çorap Koleksiyonu -->
+        <div class="cartoon-panel p-3 pointer-events-auto max-w-full sm:max-w-md bg-amber-50/95">
+            <div class="flex items-center justify-between gap-4 mb-2 border-b-2 border-amber-200 pb-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🧦</span>
+                    <div>
+                        <div class="text-xs font-bold text-purple-800 uppercase tracking-wider">Toplanan Çorap</div>
+                        <div id="total-socks" class="text-2xl font-bold text-orange-600 leading-none">0</div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs font-bold text-purple-800 uppercase tracking-wider">Açılan Dolap</div>
+                    <div id="opened-containers" class="text-lg font-bold text-teal-600 leading-none">0</div>
+                </div>
+            </div>
+
+            <!-- Desen Koleksiyonu Grid -->
+            <div class="text-xs font-bold text-purple-900 mb-1.5 flex justify-between">
+                <span>Desen Koleksiyonu</span>
+                <span id="unique-patterns-count" class="text-pink-600">0 / 6</span>
+            </div>
+            <div id="collection-grid" class="grid grid-cols-6 gap-1.5">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </div>
+
+        <!-- Sağ Üst: Kontroller ve Ses -->
+        <div class="flex items-center gap-2 pointer-events-auto self-end sm:self-start">
+            <button id="meow-btn" class="flash-btn-blue px-3 py-2 rounded-full font-bold text-white text-sm flex items-center gap-1" title="Miyavla!">
+                <span>🐱</span> <span class="hidden md:inline">Miyav!</span>
+            </button>
+            <button id="sound-toggle" class="flash-btn-blue w-11 h-11 rounded-full flex items-center justify-center text-xl text-white" title="Sesi Aç/Kapat">
+                🔊
+            </button>
+            <button id="help-btn" class="flash-btn-blue w-11 h-11 rounded-full flex items-center justify-center text-xl text-white font-bold" title="Kontroller">
+                ?
+            </button>
+        </div>
+    </div>
+
+    <!-- ETKİLEŞİM İPUCU (Dolap/Sepet yakınına gelince çıkar) -->
+    <div id="interact-prompt" class="hidden absolute bottom-28 sm:bottom-16 left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
+        <button id="interact-action-btn" class="flash-btn px-6 py-2.5 text-lg font-bold flex items-center gap-2 animate-bounce">
+            <span>🐾</span>
+            <span id="interact-text">[E] veya Tıkla: Karıştır!</span>
+        </button>
+    </div>
+
+    <!-- BİLDİRİM TOAST (Yeni çorap toplandığında kısa bilgi) -->
+    <div id="toast-banner" class="hidden absolute top-36 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <div class="bg-purple-900/90 text-white border-2 border-yellow-300 px-5 py-2 rounded-full shadow-lg font-bold text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
+            <span id="toast-icon">✨</span>
+            <span id="toast-text">Çizgili Çorap Bulundu!</span>
+        </div>
+    </div>
+
+    <!-- MOBİL DOKUNMATİK KONTROLLER -->
+    <div id="mobile-controls" class="hidden md:hidden absolute bottom-4 left-0 w-full px-4 flex justify-between items-end z-10 pointer-events-none">
+        <!-- Sol Sanal Joystick -->
+        <div id="joystick-zone" class="w-28 h-28 rounded-full bg-white/25 border-4 border-white/50 backdrop-blur-sm relative pointer-events-auto touch-pad flex items-center justify-center">
+            <div id="joystick-knob" class="w-12 h-12 rounded-full bg-orange-400 border-3 border-white shadow-lg"></div>
+        </div>
+        <!-- Sağ Zıpla & Kamera -->
+        <div class="flex flex-col gap-2 items-end pointer-events-auto">
+            <div class="flex gap-2">
+                <button id="mob-cam-left" class="w-12 h-12 rounded-full bg-purple-700/80 border-2 border-white text-white font-bold text-lg active:scale-90">↺</button>
+                <button id="mob-cam-right" class="w-12 h-12 rounded-full bg-purple-700/80 border-2 border-white text-white font-bold text-lg active:scale-90">↻</button>
+            </div>
+            <button id="mob-jump-btn" class="flash-btn w-20 h-20 rounded-full font-bold text-base flex flex-col items-center justify-center">
+                <span>⬆️</span>
+                <span class="text-xs">ZIPLA</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- BAŞLANGIÇ EKRANI (Flash Oyun Menüsü) -->
+    <div id="start-screen" class="absolute inset-0 bg-gradient-to-b from-purple-900/85 via-indigo-900/80 to-pink-900/85 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="cartoon-panel max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+            <!-- Dekoratif Üst Şerit -->
+            <div class="absolute top-0 left-0 w-full h-3 bg-gradient-to-r from-pink-500 via-yellow-400 to-teal-400"></div>
+            
+            <div class="inline-block bg-yellow-300 text-purple-950 font-bold text-xs px-3 py-1 rounded-full border-2 border-purple-900 mb-3 uppercase tracking-wider">
+                ★ 2000'ler Flash Oyun Nostaljisi ★
+            </div>
+
+            <div class="text-5xl sm:text-6xl mb-2 animate-float">🐱🧦</div>
+            <h1 class="text-3xl sm:text-5xl font-bold text-purple-900 mb-2 tracking-tight" style="text-shadow: 2px 2px 0 #fde047;">
+                Pati & Çorap Avcısı
+            </h1>
+            <p class="text-gray-700 text-sm sm:text-base mb-5 font-medium">
+                Sonsuz çamaşırhane ve oyun odası evreninde yaramaz bir kedi ol! Dolapları ve sepetleri karıştır, birbirinden havalı desenlerde çorapları topla ve <strong>sürpriz ilginç bilgileri</strong> keşfet!
+            </p>
+
+            <!-- Kontroller Özeti -->
+            <div class="bg-purple-100/90 border-2 border-purple-300 rounded-2xl p-3.5 mb-6 text-left text-xs sm:text-sm text-purple-950 grid grid-cols-2 gap-2">
+                <div class="flex items-center gap-2"><span class="bg-white px-2 py-0.5 rounded border border-purple-400 font-bold">WASD / Oklar</span> Yürü</div>
+                <div class="flex items-center gap-2"><span class="bg-white px-2 py-0.5 rounded border border-purple-400 font-bold">Boşluk</span> Zıpla</div>
+                <div class="flex items-center gap-2"><span class="bg-white px-2 py-0.5 rounded border border-purple-400 font-bold">E / Tıkla</span> Dolap Aç</div>
+                <div class="flex items-center gap-2"><span class="bg-white px-2 py-0.5 rounded border border-purple-400 font-bold">Fare / Q-E</span> Kamera</div>
+            </div>
+
+            <button id="start-btn" class="flash-btn w-full py-4 text-2xl sm:text-3xl font-bold tracking-wide">
+                ▶ OYUNA BAŞLA!
+            </button>
+        </div>
+    </div>
+
+    <!-- SÜRPRİZ İLGİNÇ BİLGİ POP-UP KARTI -->
+    <div id="fact-modal" class="hidden absolute inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+        <div class="cartoon-panel max-w-md w-full p-6 sm:p-7 text-center relative animate-pop bg-gradient-to-b from-amber-50 to-orange-50">
+            <!-- Parlayan Rozet -->
+            <div class="w-16 h-16 mx-auto -mt-12 mb-3 rounded-full bg-gradient-to-tr from-yellow-400 to-amber-300 border-4 border-purple-900 shadow-lg flex items-center justify-center text-3xl animate-bounce">
+                💡
+            </div>
+
+            <div class="inline-block bg-pink-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2 shadow-xs">
+                ✨ Sürpriz Çorap Bilgisi! ✨
+            </div>
+
+            <h2 id="fact-category" class="text-xl sm:text-2xl font-bold text-purple-900 mb-3">
+                Biliyor muydunuz?
+            </h2>
+
+            <div class="bg-white border-2 border-amber-300 rounded-2xl p-4 mb-5 shadow-inner">
+                <p id="fact-text" class="text-gray-800 text-base sm:text-lg leading-relaxed font-medium">
+                    Burada çok ilginç bir genel kültür bilgisi yer alacak!
+                </p>
+            </div>
+
+            <div class="text-xs text-purple-700 font-semibold mb-4">
+                Devam etmek için aşağıdaki butona tıkla 👇
+            </div>
+
+            <button id="close-fact-btn" class="flash-btn w-full py-3.5 text-xl font-bold">
+                Harika! Kapat ve Devam Et 🐾
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/**
+ * PATİ & ÇORAP AVCISI 3D
+ * Three.js + Web Audio API ile Tek Dosya Flash Nostalji Oyunu
+ */
+
+// ==========================================
+// 1. SÜRPRİZ İLGİNÇ BİLGİLER HAVUZU (24 Adet)
+// ==========================================
+const SURPRISE_FACTS = [
+    { category: "🐱 Kedilerin Gizli Dünyası", text: "Kediler tatlı tadı algılayamazlar! Çünkü dillerinde tatlılık reseptörlerini kodlayan gen mutasyona uğramıştır." },
+    { category: "🧦 Çorap Tarihi", text: "Bilinen en eski örme çoraplar M.S. 300-500 yılları arasında Mısır'da bulunmuştur ve sandaletlerle giyilebilmesi için başparmak kısmı ayrı örülmüştür!" },
+    { category: "🚀 Uzay ve Evren", text: "Venüs gezegeninde bir gün, bir yıldan daha uzundur! Venüs kendi ekseni etrafında Güneş'in etrafında döndüğünden daha yavaş döner." },
+    { category: "🐱 Kedi Anatomisi", text: "Her kedinin burun izi, tıpkı insanların parmak izi gibi tamamen benzersizdir; dünyada aynı burun izine sahip iki kedi yoktur." },
+    { category: "🐙 Doğa Harikaları", text: "Ahtapotların üç kalbi, dokuz beyni ve mavi kanı vardır! Yüzerken kalplerinden biri durur, bu yüzden sürünmeyi tercih ederler." },
+    { category: "🧦 Çorap Efsaneleri", text: "Antik Yunan'da şair Hesiodos, M.Ö. 8. yüzyılda hayvan kıllarından yapılan ve 'piloi' adı verilen ilk çorap benzeri giysilerden bahsetmiştir." },
+    { category: "🐱 Süper Kedi Güçleri", text: "Kediler kendi boylarının yaklaşık 6 katı yüksekliğe tek seferde zıplayabilirler. Bu, bir insanın tek zıplayışta 3 katlı bir binaya çıkması gibidir!" },
+    { category: "🍯 Ölümsüz Yiyecek", text: "Doğal bal asla bozulmaz! Arkeologlar antik Mısır mezarlarında 3.000 yıllık tamamen yenilebilir durumda bal kavanozları bulmuşlardır." },
+    { category: "🐱 Kedi İletişimi", text: "Yetişkin kediler birbirleriyle iletişim kurmak için neredeyse hiç miyavlamazlar; miyavlamayı sadece insanlarla konuşmak için geliştirmişlerdir!" },
+    { category: "🌍 Dünya ve Okyanuslar", text: "Dünya üzerindeki tüm altınların %99'u gezegenimizin çekirdeğinde yer alır ve tüm yüzeyi diz boyu kaplayacak kadar fazladır." },
+    { category: "🧦 Uzayda Çorap", text: "Uluslararası Uzay İstasyonu'ndaki astronotlar yerçekimsiz ortamda ayakkabı giymezler; bunun yerine tabanında kaymaz pedler olan özel çoraplar kullanırlar." },
+    { category: "🦦 Sevimli Doğa", text: "Su samurları uyurken akıntıya kapılıp birbirlerinden ayrılmamak için el ele tutuşurlar!" },
+    { category: "🐱 Kedi Bıyıkları", text: "Kedilerin bıyıkları sadece süs değildir; hava akımlarındaki en ufak değişimi bile hissederek karanlıkta engellere çarpmamalarını sağlayan radarlardır." },
+    { category: "🪐 Satürn'ün Halkaları", text: "Satürn gezegeni o kadar hafiftir ki (çoğunlukla gazdan oluşur), yeterince büyük bir okyanus bulabilseydiniz suyun üzerinde yüzebilirdi!" },
+    { category: "🦈 Kadim Canlılar", text: "Köpekbalıkları Dünya'da ağaçlardan bile daha eskidir! Köpekbalıkları yaklaşık 400 milyon yıldır, ağaçlar ise 350 milyon yıldır var." },
+    { category: "🐱 Mırlama Terapisi", text: "Kedilerin mırlama frekansı (25 ile 150 Hertz arası), kemik yoğunluğunu artırabilen ve yaraların iyileşmesini hızlandırabilen titreşimler yayar." },
+    { category: "🍌 Muz Gerçeği", text: "Botanik bilimine göre muz aslında bir meyve değil, dev bir otsu bitkinin üzümsü yemişidir; çilek ise gerçek bir üzümsü meyve değildir!" },
+    { category: "🧦 Çorap Modası", text: "16. yüzyılda örgü makinesinin icadından önce el örgüsü ipek çoraplar o kadar pahalıydı ki sadece krallar ve çok zengin soylular giyebiliyordu." },
+    { category: "🐧 Penguen Teklifi", text: "Gentoo penguenleri, eşlerine evlenme teklif etmek için sahildeki en pürüzsüz ve en parlak çakıl taşını arayıp hediye ederler." },
+    { category: "🧠 İnsan Beyni", text: "İnsan beyni uyanıkken yaklaşık 20 watt elektrik üretir; bu enerji küçük bir LED ampulü yakmaya yeterlidir!" },
+    { category: "🐱 Kedi Uykusu", text: "Kediler hayatlarının yaklaşık %70'ini uyuyarak geçirirler. Yani 9 yaşındaki bir kedi hayatının 6 yılını uyuyarak geçirmiş olur." },
+    { category: "🌈 Gökkuşağı Sırrı", text: "Gökkuşağı aslında yarım daire değil, tam bir çemberdir! Yerden baktığımız için alt yarısını göremeyiz ama uçaktan tam daire olarak görülebilir." },
+    { category: "🦩 Pembe Flamingolar", text: "Flamingolar doğduklarında gri tüylüdürler. Yedikleri karides ve yosunlardaki doğal pigmentler zamanla tüylerini pembeye boyar." },
+    { category: "⚡ Yıldırım Sıcaklığı", text: "Tek bir şimşek çakması havayı yaklaşık 30.000 °C'ye kadar ısıtabilir; bu sıcaklık Güneş'in yüzeyinden 5 kat daha sıcaktır!" }
+];
+
+// ==========================================
+// 2. ÇORAP DESENLERİ TANIMLARI
+// ==========================================
+const SOCK_PATTERNS = [
+    { id: 'striped', name: 'Gökkuşağı Çizgili', icon: '🌈', bg: '#ff595e', accent: '#ffca3a', accent2: '#1982c4' },
+    { id: 'polka', name: 'Puantiyeli Şeker', icon: '🔴', bg: '#ffffff', accent: '#ff006e', accent2: '#ffbe0b' },
+    { id: 'argyle', name: 'Klasik Baklava', icon: '♦️', bg: '#3a86ff', accent: '#fb5607', accent2: '#ffffff' },
+    { id: 'starry', name: 'Gece Yıldızı', icon: '⭐', bg: '#240046', accent: '#ffd60a', accent2: '#9d4edd' },
+    { id: 'paw', name: 'Kedi Patili', icon: '🐾', bg: '#ffccd5', accent: '#590d22', accent2: '#ff4d6d' },
+    { id: 'emerald', name: 'Zümrüt Zigzag', icon: '⚡', bg: '#06d6a0', accent: '#073b4c', accent2: '#ffd166' }
+];
+
+// ==========================================
+// 3. WEB AUDIO API SES SENTEZLEYİCİ
+// ==========================================
+class SoundFX {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+    }
+
+    // Sevimli kedi miyavlaması
+    playMeow() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(460, now + 0.42);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1000, now);
+        filter.Q.value = 2.5;
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.25, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.46);
+    }
+
+    // Zıplama sesi
+    playJump() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+    }
+
+    // Dolap / Sepet açılma efekti
+    playOpenBox() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25];
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+
+            gain.gain.setValueAtTime(0.09, now + idx * 0.045);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.14);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.045);
+            osc.stop(now + idx * 0.045 + 0.15);
+        });
+    }
+
+    // Çorap toplama melodisi
+    playCollectSock() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [587.33, 880.00]; // D5 -> A5
+        notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.07);
+
+            gain.gain.setValueAtTime(0.22, now + i * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.07);
+            osc.stop(now + i * 0.07 + 0.23);
+        });
+    }
+
+    // Sürpriz Bilgi Fanfarı
+    playFanfare() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const chord = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        chord.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const start = now + i * 0.08;
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.2, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.56);
+        });
+    }
+}
+
+const sfx = new SoundFX();
+
+// ==========================================
+// 4. DİNAMİK 3D DOKU (TEXTURE) ÜRETİCİLERİ
+// ==========================================
+const patternTextures = {};
+
+function createSockPatternTexture(pattern) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = pattern.bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    if (pattern.id === 'striped') {
+        const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
+        for (let y = 0; y < 256; y += 32) {
+            ctx.fillStyle = colors[(y / 32) % colors.length];
+            ctx.fillRect(0, y, 256, 32);
+        }
+    } else if (pattern.id === 'polka') {
+        for (let y = 24; y < 256; y += 56) {
+            for (let x = 24; x < 256; x += 56) {
+                ctx.fillStyle = (x + y) % 112 === 0 ? pattern.accent : pattern.accent2;
+                ctx.beginPath();
+                ctx.arc(x, y, 16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    } else if (pattern.id === 'argyle') {
+        ctx.fillStyle = pattern.accent;
+        for (let y = 0; y < 256; y += 64) {
+            for (let x = 0; x < 256; x += 64) {
+                ctx.beginPath();
+                ctx.moveTo(x + 32, y);
+                ctx.lineTo(x + 64, y + 32);
+                ctx.lineTo(x + 32, y + 64);
+                ctx.lineTo(x, y + 32);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+        ctx.strokeStyle = pattern.accent2;
+        ctx.lineWidth = 3;
+        for (let i = -256; i < 512; i += 64) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i + 256, 256);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(i + 256, 0);
+            ctx.lineTo(i, 256);
+            ctx.stroke();
+        }
+    } else if (pattern.id === 'starry') {
+        ctx.fillStyle = pattern.accent;
+        for (let i = 0; i < 24; i++) {
+            const sx = (i * 73) % 230 + 12;
+            const sy = (i * 137) % 230 + 12;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (i % 3) * 4 + 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (pattern.id === 'paw') {
+        ctx.fillStyle = pattern.accent;
+        for (let y = 32; y < 256; y += 72) {
+            for (let x = 32; x < 256; x += 72) {
+                // Ana yastık
+                ctx.beginPath();
+                ctx.arc(x, y + 6, 11, 0, Math.PI * 2);
+                ctx.fill();
+                // Parmaklar
+                [-11, 0, 11].forEach((dx, idx) => {
+                    ctx.beginPath();
+                    ctx.arc(x + dx, y - 9 - (idx === 1 ? 3 : 0), 5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+    } else if (pattern.id === 'emerald') {
+        ctx.strokeStyle = pattern.accent;
+        ctx.lineWidth = 14;
+        for (let y = 20; y < 256; y += 56) {
+            ctx.beginPath();
+            for (let x = 0; x <= 256; x += 32) {
+                const offset = (x / 32) % 2 === 0 ? -12 : 12;
+                if (x === 0) ctx.moveTo(x, y + offset);
+                else ctx.lineTo(x, y + offset);
+            }
+            ctx.stroke();
+        }
+    }
+
+    // Manşet şeridi (üst kısım)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 256, 26);
+    ctx.fillStyle = pattern.accent;
+    ctx.fillRect(0, 10, 256, 8);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+}
+
+// Örgü Sepet Dokusu
+function createWickerTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#c68b59';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#8d5524';
+    for (let y = 0; y < 128; y += 16) {
+        for (let x = 0; x < 128; x += 32) {
+            const shift = (y / 16) % 2 === 0 ? 0 : 16;
+            ctx.fillRect((x + shift) % 128, y + 2, 14, 12);
+        }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+}
+
+// ==========================================
+// 5. OYUN DURUMU VE DEĞİŞKENLER
+// ==========================================
+const gameState = {
+    started: false,
+    paused: false,
+    totalSocks: 0,
+    openedContainers: 0,
+    socksSinceLastFact: 0,
+    nextFactThreshold: 2, // İlk sürpriz bilgi 2. çorapta gelsin
+    usedFactIndices: new Set(),
+    collection: {}, // patternId -> count
+    cameraAngle: 0,
+    cameraPitch: 0.45,
+    isDraggingCam: false,
+    prevMouseX: 0,
+    prevMouseY: 0,
+    toastTimeout: null
+};
+
+SOCK_PATTERNS.forEach(p => {
+    gameState.collection[p.id] = 0;
+});
+
+// ==========================================
+// 6. THREE.JS SAHNE KURULUMU
+// ==========================================
+const container = document.getElementById('game-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ecae6);
+scene.fog = new THREE.FogExp2(0x8ecae6, 0.014);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 160);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.insertBefore(renderer.domElement, container.firstChild);
+
+// Işıklandırma (Sıcak ve canlı Flash oyun atmosferi)
+const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x7b2cbf, 0.85);
+hemiLight.position.set(0, 40, 0);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff3d6, 0.95);
+dirLight.position.set(20, 35, 20);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 1;
+dirLight.shadow.camera.far = 90;
+const d = 32;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// Dokuları önceden hazırla
+SOCK_PATTERNS.forEach(p => {
+    patternTextures[p.id] = createSockPatternTexture(p);
+});
+const wickerTexture = createWickerTexture();
+
+// ==========================================
+// 7. 3D KEDİ KARAKTERİ OLUŞTURMA
+// ==========================================
+function createCatCharacter() {
+    const cat = new THREE.Group();
+
+    const furOrange = new THREE.MeshStandardMaterial({ color: 0xff9f1c, roughness: 0.6 });
+    const furCream = new THREE.MeshStandardMaterial({ color: 0xfff3b0, roughness: 0.7 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff7096, roughness: 0.5 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.3 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+
+    // Gövde
+    const bodyGeo = new THREE.BoxGeometry(1.1, 0.9, 1.45);
+    const body = new THREE.Mesh(bodyGeo, furOrange);
+    body.position.y = 0.85;
+    body.castShadow = true;
+    cat.add(body);
+
+    // Göğüs tüyü
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 0.3), furCream);
+    chest.position.set(0, 0.8, 0.68);
+    cat.add(chest);
+
+    // Kafa Grubu
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.55, 0.65);
+    cat.add(headGroup);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.0), furOrange);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // Yanaklar / Ağız bölgesi
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.38, 0.25), furCream);
+    muzzle.position.set(0, -0.18, 0.5);
+    headGroup.add(muzzle);
+
+    // Burun
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), pinkMat);
+    nose.position.set(0, -0.08, 0.62);
+    headGroup.add(nose);
+
+    // Gözler
+    [-0.28, 0.28].forEach(x => {
+        const eyeBg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.08), whiteMat);
+        eyeBg.position.set(x, 0.12, 0.5);
+        headGroup.add(eyeBg);
+
+        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.2, 0.1), darkMat);
+        pupil.position.set(x, 0.12, 0.52);
+        headGroup.add(pupil);
+    });
+
+    // Kulaklar
+    [-0.36, 0.36].forEach((x, idx) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.48, 4), furOrange);
+        ear.position.set(x, 0.68, 0.05);
+        ear.rotation.y = Math.PI / 4;
+        ear.rotation.z = idx === 0 ? 0.12 : -0.12;
+        ear.castShadow = true;
+        headGroup.add(ear);
+
+        const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 4), pinkMat);
+        innerEar.position.set(x, 0.65, 0.11);
+        innerEar.rotation.y = Math.PI / 4;
+        innerEar.rotation.z = idx === 0 ? 0.12 : -0.12;
+        headGroup.add(innerEar);
+    });
+
+    // Bıyıklar
+    [-1, 1].forEach(side => {
+        [0, 1].forEach(row => {
+            const whisker = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.03), whiteMat);
+            whisker.position.set(side * 0.52, -0.14 - row * 0.1, 0.54);
+            whisker.rotation.z = side * (row === 0 ? 0.1 : -0.12);
+            headGroup.add(whisker);
+        });
+    });
+
+    // Kuyruk
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 1.05, -0.7);
+    cat.add(tailPivot);
+
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.15), furOrange);
+    tail.position.set(0, 0.25, -0.45);
+    tail.rotation.x = 0.65;
+    tail.castShadow = true;
+    tailPivot.add(tail);
+
+    const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.3), furCream);
+    tailTip.position.set(0, 0.58, -0.92);
+    tailTip.rotation.x = 0.65;
+    tailPivot.add(tailTip);
+
+    // Bacaklar (4 adet)
+    const legs = [];
+    const legCoords = [
+        [-0.34, 0.4, 0.45],  // Ön Sol
+        [0.34, 0.4, 0.45],   // Ön Sağ
+        [-0.34, 0.4, -0.45], // Arka Sol
+        [0.34, 0.4, -0.45]   // Arka Sağ
+    ];
+    legCoords.forEach(([lx, ly, lz]) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, ly, lz);
+
+        const legMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 0.28), furOrange);
+        legMesh.position.y = -0.15;
+        legMesh.castShadow = true;
+        legPivot.add(legMesh);
+
+        const pawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.34), furCream);
+        pawMesh.position.set(0, -0.35, 0.04);
+        legPivot.add(pawMesh);
+
+        cat.add(legPivot);
+        legs.push(legPivot);
+    });
+
+    return {
+        mesh: cat,
+        headGroup,
+        tailPivot,
+        legs,
+        velocity: new THREE.Vector3(),
+        isGrounded: true,
+        walkTime: 0
+    };
+}
+
+const player = createCatCharacter();
+scene.add(player.mesh);
+
+// ==========================================
+// 8. 3D ÇORAP MODELİ OLUŞTURMA
+// ==========================================
+function createSockMesh(patternObj, isGoldenSurprise = false) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+        map: patternTextures[patternObj.id],
+        roughness: 0.45,
+        metalness: isGoldenSurprise ? 0.3 : 0.05
+    });
+
+    // Çorap gövdesi (dikey silindir)
+    const legGeo = new THREE.CylinderGeometry(0.22, 0.2, 0.72, 16);
+    const leg = new THREE.Mesh(legGeo, mat);
+    leg.position.y = 0.25;
+    leg.castShadow = true;
+    group.add(leg);
+
+    // Topuk
+    const heel = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), mat);
+    heel.position.set(0, -0.1, 0);
+    group.add(heel);
+
+    // Ayak kısmı (yatay)
+    const footGeo = new THREE.CylinderGeometry(0.19, 0.2, 0.5, 16);
+    const foot = new THREE.Mesh(footGeo, mat);
+    foot.rotation.z = Math.PI / 2;
+    foot.position.set(0.25, -0.12, 0);
+    foot.castShadow = true;
+    group.add(foot);
+
+    // Burun ucu
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), mat);
+    toe.position.set(0.5, -0.12, 0);
+    group.add(toe);
+
+    // Eğer sürpriz çorapsa etrafına parlayan halka ekle
+    if (isGoldenSurprise) {
+        const ringGeo = new THREE.RingGeometry(0.55, 0.68, 24);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xffd60a,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.y = 0.15;
+        group.add(ring);
+        group.userData.halo = ring;
+    }
+
+    return group;
+}
+
+// ==========================================
+// 9. SONSUZ HARİTA (CHUNK SİSTEMİ) & DOLAPLAR
+// ==========================================
+const CHUNK_SIZE = 24;
+const RENDER_DISTANCE = 2; // Merkez etrafında 5x5 chunk
+const activeChunks = new Map();
+const interactables = []; // Dolaplar ve sepetler
+const activeSocks = [];   // Toplanmayı bekleyen çoraplar
+const floatingParticles = []; // Konfeti / toz efektleri
+
+// Zemin ve Halı Renk Paletleri
+const FLOOR_PALETTES = [
+    { tile1: 0xfefae0, tile2: 0xfaedcd, rug: 0xe63946 },
+    { tile1: 0xe0fbfc, tile2: 0xc2dfe3, rug: 0xff9f1c },
+    { tile1: 0xf3d5b5, tile2: 0xe7bc91, rug: 0x7209b7 },
+    { tile1: 0xd8f3dc, tile2: 0xb7e4c7, rug: 0xf72585 }
+];
+
+// Tekrarlanabilir (Seeded) Rastgele Sayı Üreteci
+function seededRandom(x, z, salt = 1) {
+    const val = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453123;
+    return val - Math.floor(val);
+}
+
+// Gardırop / Komodin Oluşturucu
+function createWardrobe(colorHex, isTall) {
+    const group = new THREE.Group();
+    const height = isTall ? 3.8 : 2.1;
+    const width = isTall ? 2.2 : 1.7;
+    const depth = 1.25;
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.65 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.5 });
+    const knobMat = new THREE.MeshStandardMaterial({ color: 0xffd60a, metalness: 0.6, roughness: 0.2 });
+
+    // Ana gövde
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), woodMat);
+    body.position.y = height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Üst taç pervazı
+    const topCrown = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, 0.22, depth + 0.2), trimMat);
+    topCrown.position.y = height + 0.05;
+    topCrown.castShadow = true;
+    group.add(topCrown);
+
+    // Kapaklar (Animasyonlu açılacak!)
+    const doorWidth = width / 2 - 0.08;
+    const doorHeight = height - 0.3;
+
+    const leftDoorPivot = new THREE.Group();
+    leftDoorPivot.position.set(-width / 2 + 0.06, height / 2, depth / 2 + 0.02);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.1), trimMat);
+    leftDoor.position.x = doorWidth / 2;
+    leftDoorPivot.add(leftDoor);
+    const leftKnob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), knobMat);
+    leftKnob.position.set(doorWidth - 0.16, 0, 0.08);
+    leftDoorPivot.add(leftKnob);
+    group.add(leftDoorPivot);
+
+    const rightDoorPivot = new THREE.Group();
+    rightDoorPivot.position.set(width / 2 - 0.06, height / 2, depth / 2 + 0.02);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.1), trimMat);
+    rightDoor.position.x = -doorWidth / 2;
+    rightDoorPivot.add(rightDoor);
+    const rightKnob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), knobMat);
+    rightKnob.position.set(-doorWidth + 0.16, 0, 0.08);
+    rightDoorPivot.add(rightKnob);
+    group.add(rightDoorPivot);
+
+    return {
+        mesh: group,
+        leftDoorPivot,
+        rightDoorPivot,
+        type: 'wardrobe',
+        radius: 1.5
+    };
+}
+
+// Çamaşır Sepeti Oluşturucu
+function createLaundryBasket(accentColor) {
+    const group = new THREE.Group();
+    const basketMat = new THREE.MeshStandardMaterial({ map: wickerTexture, roughness: 0.8 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
+
+    // Konik silindir gövde
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 1.35, 18), basketMat);
+    body.position.y = 0.675;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Üst renkli kenarlık
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 10, 24), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 1.35;
+    group.add(rim);
+
+    // İçinde taşan çamaşır tepesi
+    const clothes = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf8edeb }));
+    clothes.scale.set(1, 0.45, 1);
+    clothes.position.y = 1.25;
+    group.add(clothes);
+
+    return {
+        mesh: group,
+        clothesMesh: clothes,
+        type: 'basket',
+        radius: 1.2
+    };
+}
+
+function generateChunk(cx, cz) {
+    const key = `${cx},${cz}`;
+    if (activeChunks.has(key)) return;
+
+    const chunkGroup = new THREE.Group();
+    const baseX = cx * CHUNK_SIZE;
+    const baseZ = cz * CHUNK_SIZE;
+
+    const paletteIdx = Math.abs(cx * 3 + cz * 7) % FLOOR_PALETTES.length;
+    const palette = FLOOR_PALETTES[paletteIdx];
+
+    // 4x4 Kare Zemin Karoları
+    const subSize = CHUNK_SIZE / 4;
+    for (let ix = 0; ix < 4; ix++) {
+        for (let iz = 0; iz < 4; iz++) {
+            const isAlt = (ix + iz) % 2 === 0;
+            const tileMat = new THREE.MeshStandardMaterial({
+                color: isAlt ? palette.tile1 : palette.tile2,
+                roughness: 0.85
+            });
+            const tile = new THREE.Mesh(new THREE.BoxGeometry(subSize, 0.4, subSize), tileMat);
+            tile.position.set(
+                baseX - CHUNK_SIZE / 2 + subSize * (ix + 0.5),
+                -0.2,
+                baseZ - CHUNK_SIZE / 2 + subSize * (iz + 0.5)
+            );
+            tile.receiveShadow = true;
+            chunkGroup.add(tile);
+        }
+    }
+
+    // Ortaya Renkli Oyun Halısı
+    if (seededRandom(cx, cz, 2) > 0.3) {
+        const rugW = 7 + seededRandom(cx, cz, 3) * 5;
+        const rugD = 6 + seededRandom(cx, cz, 4) * 5;
+        const rug = new THREE.Mesh(
+            new THREE.BoxGeometry(rugW, 0.08, rugD),
+            new THREE.MeshStandardMaterial({ color: palette.rug, roughness: 0.9 })
+        );
+        rug.position.set(baseX, 0.04, baseZ);
+        rug.receiveShadow = true;
+        chunkGroup.add(rug);
+
+        // Halı çerçevesi
+        const rugInner = new THREE.Mesh(
+            new THREE.BoxGeometry(rugW - 0.8, 0.09, rugD - 0.8),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
+        );
+        rugInner.position.set(baseX, 0.045, baseZ);
+        rugInner.receiveShadow = true;
+        chunkGroup.add(rugInner);
+    }
+
+    // Dekoratif Büyük Yün Yumakları / Bloklar (Engel & Renk)
+    const propCount = Math.floor(seededRandom(cx, cz, 5) * 3);
+    const yarnColors = [0xff006e, 0x3a86ff, 0xffbe0b, 0x06d6a0, 0x8338ec];
+    for (let p = 0; p < propCount; p++) {
+        const px = baseX + (seededRandom(cx, cz, 10 + p) - 0.5) * (CHUNK_SIZE - 5);
+        const pz = baseZ + (seededRandom(cx, cz, 20 + p) - 0.5) * (CHUNK_SIZE - 5);
+        // Başlangıç noktasının tam üstüne koyma
+        if (Math.hypot(px, pz) < 4) continue;
+
+        const yarnMat = new THREE.MeshStandardMaterial({
+            color: yarnColors[Math.floor(seededRandom(cx, cz, 30 + p) * yarnColors.length)],
+            roughness: 0.75
+        });
+        const yarn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 1), yarnMat);
+        yarn.position.set(px, 0.75, pz);
+        yarn.castShadow = true;
+        yarn.receiveShadow = true;
+        chunkGroup.add(yarn);
+    }
+
+    // Dolaplar ve Çamaşır Sepetleri (Her chunk'ta 2-4 adet)
+    const containerCount = 2 + Math.floor(seededRandom(cx, cz, 40) * 3);
+    const wardrobeColors = [0x4cc9f0, 0xf72585, 0xff9f1c, 0x7209b7, 0x2ec4b6];
+    const chunkInteractables = [];
+
+    for (let i = 0; i < containerCount; i++) {
+        const rx = baseX + (seededRandom(cx, cz, 50 + i) - 0.5) * (CHUNK_SIZE - 6);
+        const rz = baseZ + (seededRandom(cx, cz, 60 + i) - 0.5) * (CHUNK_SIZE - 6);
+
+        // Kedinin ilk doğduğu yerin çok yakınında olmasın
+        if (Math.hypot(rx, rz) < 3.5) continue;
+
+        const isBasket = seededRandom(cx, cz, 70 + i) > 0.45;
+        const color = wardrobeColors[Math.floor(seededRandom(cx, cz, 80 + i) * wardrobeColors.length)];
+
+        let itemObj;
+        if (isBasket) {
+            itemObj = createLaundryBasket(color);
+        } else {
+            const isTall = seededRandom(cx, cz, 90 + i) > 0.5;
+            itemObj = createWardrobe(color, isTall);
+        }
+
+        itemObj.mesh.position.set(rx, 0, rz);
+        itemObj.mesh.rotation.y = seededRandom(cx, cz, 100 + i) * Math.PI * 2;
+        chunkGroup.add(itemObj.mesh);
+
+        const interactData = {
+            ...itemObj,
+            x: rx,
+            z: rz,
+            opened: false,
+            openAnimProgress: 0,
+            chunkKey: key
+        };
+        interactables.push(interactData);
+        chunkInteractables.push(interactData);
+    }
+
+    scene.add(chunkGroup);
+    activeChunks.set(key, { group: chunkGroup, interactables: chunkInteractables });
+}
+
+function updateInfiniteWorld() {
+    const playerChunkX = Math.round(player.mesh.position.x / CHUNK_SIZE);
+    const playerChunkZ = Math.round(player.mesh.position.z / CHUNK_SIZE);
+
+    const neededKeys = new Set();
+    for (let dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
+        for (let dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+            const cx = playerChunkX + dx;
+            const cz = playerChunkZ + dz;
+            const key = `${cx},${cz}`;
+            neededKeys.add(key);
+            if (!activeChunks.has(key)) {
+                generateChunk(cx, cz);
+            }
+        }
+    }
+
+    // Uzaklaşan chunk'ları temizle
+    for (const [key, chunkData] of activeChunks.entries()) {
+        if (!neededKeys.has(key)) {
+            scene.remove(chunkData.group);
+            // Bu chunk'a ait interactables listesini temizle
+            for (let i = interactables.length - 1; i >= 0; i--) {
+                if (interactables[i].chunkKey === key) {
+                    interactables.splice(i, 1);
+                }
+            }
+            activeChunks.delete(key);
+        }
+    }
+}
+
+// ==========================================
+// 10. DOLAP AÇMA VE ÇORAP FIRLATMA MANTIĞI
+// ==========================================
+function spawnParticles(pos, colorHex, count = 14) {
+    const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.position.y += 1.0;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 4;
+        scene.add(p);
+        floatingParticles.push({
+            mesh: p,
+            vx: Math.cos(angle) * speed,
+            vy: 4 + Math.random() * 4,
+            vz: Math.sin(angle) * speed,
+            life: 1.0
+        });
+    }
+}
+
+function openContainer(containerObj) {
+    if (containerObj.opened) return;
+    containerObj.opened = true;
+    gameState.openedContainers++;
+    document.getElementById('opened-containers').textContent = gameState.openedContainers;
+
+    sfx.playOpenBox();
+    spawnParticles(containerObj.mesh.position, 0xffbe0b, 18);
+
+    // İçinden 1 ile 3 arası çorap fırlat
+    const sockCount = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < sockCount; i++) {
+        const pattern = SOCK_PATTERNS[Math.floor(Math.random() * SOCK_PATTERNS.length)];
+        // Her birkaç çorapta bir altın/sürpriz parıltılı çorap olsun
+        const isSurpriseSock = (gameState.totalSocks + i + 1) % 3 === 0;
+        const sockMesh = createSockMesh(pattern, isSurpriseSock);
+
+        sockMesh.position.set(containerObj.x, 1.3, containerObj.z);
+        scene.add(sockMesh);
+
+        // Oyuncuya veya etrafa doğru fırlatma hızı
+        const ejectAngle = containerObj.mesh.rotation.y + (Math.random() - 0.5) * 1.6;
+        const distSpeed = 3.2 + Math.random() * 2.5;
+
+        activeSocks.push({
+            mesh: sockMesh,
+            pattern,
+            isSurpriseSock,
+            vx: Math.sin(ejectAngle) * distSpeed,
+            vy: 6.5 + Math.random() * 2.5,
+            vz: Math.cos(ejectAngle) * distSpeed,
+            landed: false,
+            bobOffset: Math.random() * Math.PI * 2,
+            spawnTime: performance.now()
+        });
+    }
+}
+
+// ==========================================
+// 11. SÜRPRİZ BİLGİ KARTI & KOLEKSİYON UI
+// ==========================================
+function renderCollectionUI() {
+    const grid = document.getElementById('collection-grid');
+    grid.innerHTML = '';
+    let unlockedTypes = 0;
+
+    SOCK_PATTERNS.forEach(pattern => {
+        const count = gameState.collection[pattern.id] || 0;
+        if (count > 0) unlockedTypes++;
+
+        const slot = document.createElement('div');
+        slot.className = `flex flex-col items-center justify-center p-1 rounded-xl border-2 transition-all ${
+            count > 0
+                ? 'bg-white border-purple-500 shadow-xs scale-100'
+                : 'bg-gray-200/70 border-gray-300 opacity-50 grayscale'
+        }`;
+        slot.title = `${pattern.name} (${count} adet)`;
+        slot.innerHTML = `
+            <span class="text-base sm:text-lg leading-none">${pattern.icon}</span>
+            <span class="text-[10px] font-bold text-purple-950 mt-0.5">${count}</span>
+        `;
+        grid.appendChild(slot);
+    });
+
+    document.getElementById('unique-patterns-count').textContent = `${unlockedTypes} / ${SOCK_PATTERNS.length}`;
+}
+
+function showToast(icon, text) {
+    const banner = document.getElementById('toast-banner');
+    document.getElementById('toast-icon').textContent = icon;
+    document.getElementById('toast-text').textContent = text;
+    banner.classList.remove('hidden');
+
+    if (gameState.toastTimeout) clearTimeout(gameState.toastTimeout);
+    gameState.toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+    }, 2200);
+}
+
+function triggerSurpriseFact() {
+    gameState.paused = true;
+    sfx.playFanfare();
+
+    // Henüz gösterilmemiş rastgele bir bilgi seç
+    if (gameState.usedFactIndices.size >= SURPRISE_FACTS.length) {
+        gameState.usedFactIndices.clear();
+    }
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * SURPRISE_FACTS.length);
+    } while (gameState.usedFactIndices.has(idx));
+
+    gameState.usedFactIndices.add(idx);
+    const fact = SURPRISE_FACTS[idx];
+
+    document.getElementById('fact-category').textContent = fact.category;
+    document.getElementById('fact-text').textContent = fact.text;
+    document.getElementById('fact-modal').classList.remove('hidden');
+}
+
+function collectSock(sockObj) {
+    scene.remove(sockObj.mesh);
+    spawnParticles(sockObj.mesh.position, 0x06d6a0, 12);
+
+    gameState.totalSocks++;
+    gameState.socksSinceLastFact++;
+    gameState.collection[sockObj.pattern.id]++;
+
+    document.getElementById('total-socks').textContent = gameState.totalSocks;
+    renderCollectionUI();
+
+    // Sürpriz bilgi tetikleme kontrolü
+    if (sockObj.isSurpriseSock || gameState.socksSinceLastFact >= gameState.nextFactThreshold) {
+        gameState.socksSinceLastFact = 0;
+        gameState.nextFactThreshold = 2 + Math.floor(Math.random() * 2); // 2 veya 3 çorapta bir
+        triggerSurpriseFact();
+    } else {
+        sfx.playCollectSock();
+        showToast(sockObj.pattern.icon, `${sockObj.pattern.name} Çorap Bulundu!`);
+    }
+}
+
+// ==========================================
+// 12. KONTROLLER (KLAVYE, FARE, DOKUNMATİK)
+// ==========================================
+const keys = {};
+const joyInput = { x: 0, z: 0 };
+
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+
+    if (!gameState.started || gameState.paused) return;
+
+    if (e.code === 'Space') {
+        e.preventDefault();
+        jumpCat();
+    }
+    if (e.code === 'KeyE' || e.code === 'Enter') {
+        tryInteractNearest();
+    }
+    if (e.code === 'KeyM') {
+        sfx.playMeow();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+function jumpCat() {
+    if (player.isGrounded) {
+        player.velocity.y = 10.5;
+        player.isGrounded = false;
+        sfx.playJump();
+    }
+}
+
+let nearestInteractable = null;
+
+function tryInteractNearest() {
+    if (nearestInteractable && !nearestInteractable.opened) {
+        openContainer(nearestInteractable);
+    }
+}
+
+// Fare ile kamera döndürme ve dolaba tıklama
+const raycaster = new THREE.Raycaster();
+const mouseVec = new THREE.Vector2();
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+    if (!gameState.started || gameState.paused) return;
+    gameState.isDraggingCam = true;
+    gameState.prevMouseX = e.clientX;
+    gameState.prevMouseY = e.clientY;
+
+    // Dolaba doğrudan tıklama kontrolü
+    mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouseVec, camera);
+
+    for (const item of interactables) {
+        if (item.opened) continue;
+        const dist = player.mesh.position.distanceTo(item.mesh.position);
+        if (dist < 6.5) {
+            const hits = raycaster.intersectObjects(item.mesh.children, true);
+            if (hits.length > 0) {
+                openContainer(item);
+                break;
+            }
+        }
+    }
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!gameState.isDraggingCam || gameState.paused) return;
+    const dx = e.clientX - gameState.prevMouseX;
+    const dy = e.clientY - gameState.prevMouseY;
+    gameState.cameraAngle -= dx * 0.008;
+    gameState.cameraPitch = Math.max(0.2, Math.min(1.1, gameState.cameraPitch + dy * 0.006));
+    gameState.prevMouseX = e.clientX;
+    gameState.prevMouseY = e.clientY;
+});
+
+window.addEventListener('mouseup', () => {
+    gameState.isDraggingCam = false;
+});
+
+// Mobil Sanal Joystick Kurulumu
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyTouchId = null;
+
+joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    joyTouchId = touch.identifier;
+    updateJoystick(touch);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+            updateJoystick(e.changedTouches[i]);
+        }
+    }
+}, { passive: false });
+
+joyZone.addEventListener('touchend', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+            joyTouchId = null;
+            joyInput.x = 0;
+            joyInput.z = 0;
+            joyKnob.style.transform = `translate(0px, 0px)`;
+        }
+    }
+});
+
+function updateJoystick(touch) {
+    const rect = joyZone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const maxDist = rect.width / 2 - 20;
+
+    let dx = touch.clientX - centerX;
+    let dy = touch.clientY - centerY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+    }
+
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyInput.x = dx / maxDist;
+    joyInput.z = dy / maxDist;
+}
+
+document.getElementById('mob-jump-btn').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    jumpCat();
+});
+document.getElementById('mob-cam-left').addEventListener('click', () => {
+    gameState.cameraAngle += 0.45;
+});
+document.getElementById('mob-cam-right').addEventListener('click', () => {
+    gameState.cameraAngle -= 0.45;
+});
+
+// UI Buton Olayları
+document.getElementById('start-btn').addEventListener('click', () => {
+    sfx.init();
+    sfx.playMeow();
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('mobile-controls').classList.remove('hidden');
+    gameState.started = true;
+    renderCollectionUI();
+});
+
+document.getElementById('close-fact-btn').addEventListener('click', () => {
+    document.getElementById('fact-modal').classList.add('hidden');
+    gameState.paused = false;
+    sfx.playCollectSock();
+});
+
+document.getElementById('interact-action-btn').addEventListener('click', () => {
+    tryInteractNearest();
+});
+
+document.getElementById('meow-btn').addEventListener('click', () => {
+    sfx.playMeow();
+    // Kedinin kulaklarını zıplat
+    player.velocity.y = Math.max(player.velocity.y, 4.5);
+    player.isGrounded = false;
+});
+
+document.getElementById('sound-toggle').addEventListener('click', (e) => {
+    const isOn = sfx.toggle();
+    e.currentTarget.textContent = isOn ? '🔊' : '🔇';
+});
+
+document.getElementById('help-btn').addEventListener('click', () => {
+    showToast('🎮', 'WASD: Yürü | Boşluk: Zıpla | E/Tıkla: Dolap Aç | Fare: Kamera');
+});
+
+// ==========================================
+// 13. ANA OYUN DÖNGÜSÜ (UPDATE & RENDER)
+// ==========================================
+const clock = new THREE.Clock();
+
+function updateGame(dt) {
+    if (!gameState.started || gameState.paused) return;
+
+    // Q / E ile kamera döndürme
+    if (keys['KeyQ']) gameState.cameraAngle += 2.0 * dt;
+    if (keys['KeyE'] && !nearestInteractable) gameState.cameraAngle -= 2.0 * dt;
+
+    // Hareket yönü hesaplama (Kameraya göre)
+    let moveForward = 0;
+    let moveRight = 0;
+
+    if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+    // Mobil joystick ekle
+    if (Math.abs(joyInput.z) > 0.1) moveForward -= joyInput.z;
+    if (Math.abs(joyInput.x) > 0.1) moveRight += joyInput.x;
+
+    const camForward = new THREE.Vector3(-Math.sin(gameState.cameraAngle), 0, -Math.cos(gameState.cameraAngle));
+    const camRight = new THREE.Vector3(Math.cos(gameState.cameraAngle), 0, -Math.sin(gameState.cameraAngle));
+
+    const moveDir = new THREE.Vector3()
+        .addScaledVector(camForward, moveForward)
+        .addScaledVector(camRight, moveRight);
+
+    const isMoving = moveDir.lengthSq() > 0.01;
+    if (isMoving) {
+        moveDir.normalize();
+        const speed = 9.5;
+        player.mesh.position.x += moveDir.x * speed * dt;
+        player.mesh.position.z += moveDir.z * speed * dt;
+
+        // Kediyi yürüdüğü yöne yumuşakça döndür
+        const targetRot = Math.atan2(moveDir.x, moveDir.z);
+        let diff = targetRot - player.mesh.rotation.y;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        player.mesh.rotation.y += diff * Math.min(1, 14 * dt);
+
+        // Yürüme bacak & kafa animasyonu
+        player.walkTime += dt * 14;
+        player.legs[0].rotation.x = Math.sin(player.walkTime) * 0.65;
+        player.legs[1].rotation.x = -Math.sin(player.walkTime) * 0.65;
+        player.legs[2].rotation.x = -Math.sin(player.walkTime) * 0.65;
+        player.legs[3].rotation.x = Math.sin(player.walkTime) * 0.65;
+        player.headGroup.rotation.z = Math.sin(player.walkTime * 0.5) * 0.08;
+    } else {
+        // Dururken bacakları sıfırla
+        player.legs.forEach(leg => {
+            leg.rotation.x *= 0.8;
+        });
+        player.headGroup.rotation.z *= 0.85;
+    }
+
+    // Kuyruk sallama (Her zaman tatlı tatlı sallanır)
+    player.tailPivot.rotation.y = Math.sin(performance.now() * 0.005) * 0.35;
+
+    // Yerçekimi ve Zıplama
+    player.velocity.y -= 26.0 * dt;
+    player.mesh.position.y += player.velocity.y * dt;
+
+    if (player.mesh.position.y <= 0) {
+        player.mesh.position.y = 0;
+        player.velocity.y = 0;
+        player.isGrounded = true;
+    }
+
+    // Sonsuz haritayı güncelle
+    updateInfiniteWorld();
+
+    // Dolap ve sepetlerle mesafe kontrolü & açılma animasyonları
+    nearestInteractable = null;
+    let minDist = 3.2;
+
+    for (const item of interactables) {
+        const dist = Math.hypot(player.mesh.position.x - item.x, player.mesh.position.z - item.z);
+
+        // Basit çarpışma itmesi (Kedinin dolabın içinden geçmemesi için)
+        if (dist < item.radius) {
+            const pushAngle = Math.atan2(player.mesh.position.x - item.x, player.mesh.position.z - item.z);
+            player.mesh.position.x = item.x + Math.sin(pushAngle) * item.radius;
+            player.mesh.position.z = item.z + Math.cos(pushAngle) * item.radius;
+        }
+
+        if (!item.opened && dist < minDist) {
+            minDist = dist;
+            nearestInteractable = item;
+        }
+
+        // Açılma animasyonu
+        if (item.opened && item.openAnimProgress < 1) {
+            item.openAnimProgress = Math.min(1, item.openAnimProgress + dt * 3.5);
+            if (item.type === 'wardrobe') {
+                item.leftDoorPivot.rotation.y = -item.openAnimProgress * 1.9;
+                item.rightDoorPivot.rotation.y = item.openAnimProgress * 1.9;
+            } else if (item.type === 'basket') {
+                item.mesh.rotation.z = Math.sin(item.openAnimProgress * Math.PI) * 0.25;
+                if (item.clothesMesh) {
+                    item.clothesMesh.position.y = 1.25 - item.openAnimProgress * 0.35;
+                }
+            }
+        }
+    }
+
+    // Etkileşim butonunu göster/gizle
+    const promptEl = document.getElementById('interact-prompt');
+    if (nearestInteractable) {
+        promptEl.classList.remove('hidden');
+        document.getElementById('interact-text').textContent =
+            nearestInteractable.type === 'wardrobe'
+                ? '[E] veya Tıkla: Dolabı Aç!'
+                : '[E] veya Tıkla: Sepeti Karıştır!';
+    } else {
+        promptEl.classList.add('hidden');
+    }
+
+    // Fırlayan ve havada dönen çorapları güncelle
+    const now = performance.now();
+    for (let i = activeSocks.length - 1; i >= 0; i--) {
+        const s = activeSocks[i];
+        s.mesh.rotation.y += 2.6 * dt;
+
+        if (!s.landed) {
+            s.vy -= 16.0 * dt;
+            s.mesh.position.x += s.vx * dt;
+            s.mesh.position.y += s.vy * dt;
+            s.mesh.position.z += s.vz * dt;
+
+            if (s.mesh.position.y <= 0.75) {
+                s.mesh.position.y = 0.75;
+                s.landed = true;
+            }
+        } else {
+            // Yere indikten sonra tatlı süzülme
+            s.mesh.position.y = 0.75 + Math.sin(now * 0.004 + s.bobOffset) * 0.16;
+        }
+
+        if (s.mesh.userData.halo) {
+            s.mesh.userData.halo.rotation.z += 2 * dt;
+        }
+
+        // Kedi çoraba yaklaşınca topla (Fırladıktan en az 0.25 sn sonra)
+        if (now - s.spawnTime > 250) {
+            const pDist = Math.hypot(
+                player.mesh.position.x - s.mesh.position.x,
+                player.mesh.position.z - s.mesh.position.z
+            );
+            if (pDist < 1.65) {
+                activeSocks.splice(i, 1);
+                collectSock(s);
+            }
+        }
+    }
+
+    // Parçacıkları güncelle
+    for (let i = floatingParticles.length - 1; i >= 0; i--) {
+        const p = floatingParticles[i];
+        p.vy -= 12 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += 5 * dt;
+        p.mesh.rotation.y += 5 * dt;
+        p.life -= dt * 1.4;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            floatingParticles.splice(i, 1);
+        }
+    }
+
+    // Işık ve Kamerayı kediyi takip edecek şekilde güncelle
+    dirLight.position.set(player.mesh.position.x + 20, 35, player.mesh.position.z + 20);
+    dirLight.target = player.mesh;
+
+    const camDist = 11.5;
+    const camHeight = Math.sin(gameState.cameraPitch) * camDist + 2.5;
+    const horizDist = Math.cos(gameState.cameraPitch) * camDist;
+
+    const targetCamX = player.mesh.position.x + Math.sin(gameState.cameraAngle) * horizDist;
+    const targetCamZ = player.mesh.position.z + Math.cos(gameState.cameraAngle) * horizDist;
+    const targetCamY = player.mesh.position.y + camHeight;
+
+    camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), Math.min(1, 8 * dt));
+    camera.lookAt(
+        player.mesh.position.x,
+        player.mesh.position.y + 1.2,
+        player.mesh.position.z
+    );
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    updateGame(dt);
+    renderer.render(scene, camera);
+}
+
+// Pencere Boyutu Değişimi
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// İlk dünyayı oluştur ve döngüyü başlat
+window.onload = function () {
+    updateInfiniteWorld();
+    // Başlangıç ekranı arkasında güzel bir açı ayarla
+    camera.position.set(5, 6, 8);
+    camera.lookAt(0, 1, 0);
+    animate();
+};
+</script>
+</body>
+</html>
